@@ -10,9 +10,10 @@ import tensorflow as tf
 from likelihood.tools import *
 
 
+@tf.keras.utils.register_keras_serializable(package="Custom", name="SimpleNetRNN")
 class SimpleNetRNN(tf.keras.models.Model):
-    def __init__(self, n_neurons, output_units):
-        super(SimpleNetRNN, self).__init__()
+    def __init__(self, n_neurons, output_units, **kwargs):
+        super().__init__(**kwargs)
         self.n_neurons = n_neurons
         self.output_units = output_units
         self.network = tf.keras.Sequential(
@@ -25,108 +26,176 @@ class SimpleNetRNN(tf.keras.models.Model):
             ]
         )
 
-    @tf.function(
-        input_signature=[tf.TensorSpec([None, None, 1], tf.float32), tf.TensorSpec([], tf.bool)]
-    )
-    def call(self, x, training=False):
+    @tf.function(input_signature=[tf.TensorSpec([None, None, 1], tf.float32)])
+    def call(self, x):
         x = self.network(x)
         return x
+
+    def get_config(self):
+        config = super().get_config()
+
+        config.update(
+            {
+                "n_neurons": self.n_neurons,
+                "output_units": self.output_units,
+            }
+        )
+        return config
 
 
 @tf.keras.utils.register_keras_serializable(package="Custom", name="SimpleNetGRU")
 class SimpleNetGRU(tf.keras.Model):
+    """
+    CNN-BiGRU architecture with multi-head attention for temporal
+    feature extraction and sequence prediction.
+
+    Parameters
+    ----------
+    - filters: int, number of convolutional filters
+    - kernel_size: int, convolutional kernel size
+    - n_units: int, number of GRU hidden units
+    - output_units: int, number of output neurons
+    - dropout_rate: float, dropout probability
+    - recurrent_dropout_rate: float, recurrent dropout probability
+    - l2_reg: float, L2 regularization coefficient
+    - bidirectional: bool, whether to use a bidirectional GRU
+    - output_activation: str or callable, output activation function
+    - num_heads: int, number of attention heads
+
+    Returns
+    -------
+    - SimpleNetGRU: initialized temporal prediction model
+    """
+
     def __init__(
         self,
         filters=64,
         kernel_size=3,
-        n_units=128,
-        strides=1,
+        n_units=64,
         output_units=1,
-        dropout_rate=0.3,
-        recurrent_dropout_rate=0.3,
+        dropout_rate=0.2,
+        recurrent_dropout_rate=0.0,
         l2_reg=1e-4,
         bidirectional=True,
         output_activation="linear",
-        use_layer_norm=False,
-        num_heads=4,  # NEW: for multi-head attention
+        num_heads=4,
+        **kwargs,
     ):
-        super().__init__()
+        """Initialize the convolutional, recurrent, attention, and output layers."""
+        super().__init__(**kwargs)
 
-        kernel_regularizer = tf.keras.regularizers.l2(l2_reg)
+        if n_units % num_heads != 0:
+            raise ValueError("n_units must be divisible by num_heads.")
 
-        # Convolutional block
+        self.filters = filters
+        self.kernel_size = kernel_size
+        self.n_units = n_units
+        self.output_units = output_units
+        self.dropout_rate = dropout_rate
+        self.recurrent_dropout_rate = recurrent_dropout_rate
+        self.l2_reg = l2_reg
+        self.bidirectional = bidirectional
+        self.output_activation = output_activation
+        self.num_heads = num_heads
+
+        reg = tf.keras.regularizers.l2(l2_reg)
+
         self.conv = tf.keras.layers.Conv1D(
             filters=filters,
             kernel_size=kernel_size,
-            strides=strides,
             padding="same",
-            kernel_initializer="he_normal",
-            kernel_regularizer=kernel_regularizer,
+            activation="relu",
+            kernel_regularizer=reg,
         )
-        self.batch_norm = tf.keras.layers.BatchNormalization()
-        self.activation = tf.keras.layers.Activation("relu")
-        self.conv_dropout = tf.keras.layers.Dropout(dropout_rate)
 
-        # GRU layer 1
-        gru1 = tf.keras.layers.GRU(
+        self.batch_norm = tf.keras.layers.BatchNormalization()
+
+        gru = tf.keras.layers.GRU(
             n_units,
             return_sequences=True,
             dropout=dropout_rate,
             recurrent_dropout=recurrent_dropout_rate,
-            kernel_regularizer=kernel_regularizer,
+            kernel_regularizer=reg,
         )
-        self.gru_1 = tf.keras.layers.Bidirectional(gru1) if bidirectional else gru1
 
-        # Multi-head attention
+        self.gru = tf.keras.layers.Bidirectional(gru) if bidirectional else gru
+
+        self.projection = tf.keras.layers.Dense(n_units)
+
         self.attention = tf.keras.layers.MultiHeadAttention(
-            num_heads=num_heads,
-            key_dim=n_units,
-            dropout=dropout_rate,
+            num_heads=num_heads, key_dim=n_units // num_heads, dropout=dropout_rate
         )
 
-        # GRU layer 2
-        gru2 = tf.keras.layers.GRU(
-            n_units,
-            return_sequences=False,
-            dropout=dropout_rate,
-            recurrent_dropout=recurrent_dropout_rate,
-            kernel_regularizer=kernel_regularizer,
-        )
-        self.gru_2 = tf.keras.layers.Bidirectional(gru2) if bidirectional else gru2
+        self.norm = tf.keras.layers.LayerNormalization()
 
-        self.rnn_norm = tf.keras.layers.LayerNormalization() if use_layer_norm else tf.identity
+        self.pooling = tf.keras.layers.GlobalAveragePooling1D()
 
-        self.dense = tf.keras.layers.Dense(
-            output_units,
-            activation=output_activation,
-            kernel_regularizer=kernel_regularizer,
+        self.dropout = tf.keras.layers.Dropout(dropout_rate)
+
+        self.output_layer = tf.keras.layers.Dense(
+            output_units, activation=output_activation, kernel_regularizer=reg
         )
 
-    @tf.function(
-        input_signature=[tf.TensorSpec([None, None, 1], tf.float32), tf.TensorSpec([], tf.bool)]
-    )
-    def call(self, inputs, training=False):
+    def call(self, inputs, training=None):
+        """
+        Extract temporal features using convolutional and recurrent layers,
+        refine them with self-attention, and generate predictions.
+
+        Parameters
+        ----------
+        - inputs: Tensor of shape (batch_size, time_steps, features)
+        - training: bool, indicates whether the model is training
+
+        Returns
+        -------
+        - Tensor of shape (batch_size, output_units), containing predictions
+        """
         x = self.conv(inputs)
         x = self.batch_norm(x, training=training)
-        x = self.activation(x)
-        x = self.conv_dropout(x, training=training)
 
-        # GRU 1
-        x = self.gru_1(x, training=training)  # (batch, time, features)
+        x = self.gru(x, training=training)
+        x = self.projection(x)
 
-        # Multi-head self-attention
-        attention_out = self.attention(
-            query=x, value=x, key=x, training=training
-        )  # (batch, time, features)
+        attention = self.attention(x, x, training=training)
 
-        # Optional: residual connection (can improve training stability)
-        x = x + attention_out
+        x = self.norm(x + attention)
 
-        # GRU 2
-        x = self.gru_2(x, training=training)
+        x = self.pooling(x)
+        x = self.dropout(x, training=training)
 
-        x = self.rnn_norm(x)
-        return self.dense(x)
+        return self.output_layer(x)
+
+    def get_config(self):
+        """
+        Retrieve the model configuration for serialization
+        and reconstruction.
+
+        Parameters
+        ----------
+        - None
+
+        Returns
+        -------
+        - config: dict, model configuration parameters
+        """
+        config = super().get_config()
+
+        config.update(
+            {
+                "filters": self.filters,
+                "kernel_size": self.kernel_size,
+                "n_units": self.n_units,
+                "output_units": self.output_units,
+                "dropout_rate": self.dropout_rate,
+                "recurrent_dropout_rate": self.recurrent_dropout_rate,
+                "l2_reg": self.l2_reg,
+                "bidirectional": self.bidirectional,
+                "output_activation": self.output_activation,
+                "num_heads": self.num_heads,
+            }
+        )
+
+        return config
 
 
 class PrintDot(tf.keras.callbacks.Callback):
@@ -147,9 +216,9 @@ def make_predictions(model, input_model, n_steps):
 
 
 if __name__ == "__main__":
-    num_series = 80
+    num_series = 800
     series_size = 100
-    n_steps = 16  # For SimpleNetRNN use 4
+    n_steps = 14  # For SimpleNetRNN use 4
 
     input_serie = generate_series(num_series, series_size, incline=False)
     y_new = input_serie.copy()
@@ -167,8 +236,19 @@ if __name__ == "__main__":
     optimizer = tf.keras.optimizers.Adam(learning_rate=0.01)
     # optimizer = tf.keras.optimizers.SGD(learning_rate=0.01)
     # model = SimpleNetRNN(n_neurons=10, output_units=n_steps)
-    model = SimpleNetGRU(filters=10, kernel_size=4, n_units=5, strides=2, output_units=n_steps)
+    model = SimpleNetGRU(
+        filters=64,
+        kernel_size=3,
+        n_units=64,
+        output_units=n_steps,
+        dropout_rate=0.2,
+        recurrent_dropout_rate=0.0,
+        l2_reg=1e-4,
+        bidirectional=True,
+        num_heads=4,
+    )
     # model(x_train[:, :, np.newaxis])
+
     early_stopping = tf.keras.callbacks.EarlyStopping(
         monitor="val_loss", patience=10, restore_best_weights=True
     )
@@ -180,7 +260,7 @@ if __name__ == "__main__":
     history = model.fit(
         x_train[:, :, np.newaxis],
         y_train,
-        epochs=100,
+        epochs=10_000,
         validation_split=0.2,
         callbacks=[PrintDot(), early_stopping, reduce_lr],
     )

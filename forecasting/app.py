@@ -1,10 +1,11 @@
 import numpy as np
 import pandas as pd
 import streamlit as st
-from figure import *
 from likelihood.tools import *
-from series import *
 from tensorflow.keras.models import load_model
+
+from figure import *
+from series import *
 
 np.random.seed(0)
 neural_network = load_model("forecasting/models/model_tensor")
