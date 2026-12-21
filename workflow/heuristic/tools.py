@@ -40,6 +40,15 @@ def recombine_and_split(pattern):
         return None
 
 
+def _part_number(path):
+    """Extract the numeric suffix of a '*_part_N' file name (numeric sort)."""
+    stem = os.path.basename(path).rsplit("_part_", 1)[-1]
+    try:
+        return int(stem)
+    except ValueError:
+        return 0
+
+
 def split_file(input_file, chunk_size):
     """
     Split a file into parts of a given size in bytes.
@@ -88,8 +97,8 @@ def recombine_files(pattern, output_file):
             print(f"No files found matching pattern {pattern}")
             return
 
-        # Sort the files to ensure they are recombined in the correct order
-        part_files.sort()
+        # Sort numerically (string sort would place part_10 before part_2)
+        part_files.sort(key=_part_number)
 
         # Open the output file in write mode
         with open(output_file, "w") as output:

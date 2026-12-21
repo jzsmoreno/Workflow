@@ -24,7 +24,12 @@ def _make_data(n=6):
 def test_plotly_figure_1():
     """The figure assigns a day label to every customer."""
     data = _make_data()
-    asig = [[1, 2, 3], [4, 5, 6]]
+    # Day 0 -> customers 0 and 3, day 1 -> customers 1 and 4, day 2 -> 2 and 5
+    asig = [
+        [1, 0, 0, 1, 0, 0],
+        [0, 1, 0, 0, 1, 0],
+        [0, 0, 1, 0, 0, 1],
+    ]
     fig = plotly_figure_1(data, asig)
     assert isinstance(fig, go.Figure)
     assert "Reparto" in data.columns

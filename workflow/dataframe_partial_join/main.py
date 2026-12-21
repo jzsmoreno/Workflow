@@ -1,10 +1,9 @@
 """Optimized partial merge utilities for large dataframes."""
 
-import os
-
 import numpy as np
 import pandas as pd
 from IPython.display import clear_output
+from tqdm import tqdm
 
 
 def get_key(key):
@@ -88,7 +87,7 @@ def get_keys(df, _list):
 def clear_console():
     """Clear the notebook output and the terminal console."""
     clear_output(wait=True)
-    os.system("cls" if os.name in ("nt", "dos") else "clear")
+    print("\033[H\033[J", end="")
 
 
 def rename_cols(df):
@@ -206,43 +205,19 @@ def partial_merge(df1, df2, keys_to, n=None, dropna_filters=None, subset=None):
         dropna_filters = []
     if n:
         list_df_ = [df1.iloc[i : i + n].copy() for i in range(0, df1.shape[0], n)]
-        count = 0
-        for j in keys_to:
-            progress = 0
+        for j in tqdm(keys_to, desc="Join keys", unit="key"):
             for k, df in enumerate(list_df_):
                 df["key"] = get_keys(df, j)
                 df2["key"] = get_keys(df2, j)
-                print("Progress : ", "{:.2%}".format(count / len(keys_to)))
-                print("aggregation : ", "{:,}".format(count))
-                print(
-                    "Total Size df1: ",
-                    "{:,}".format(len(df1)),
-                    "| Total Size df2: ",
-                    "{:,}".format(len(df2)),
-                )
-                print("Partial Progress : ", "{:.2%}".format(progress / len(list_df_)))
                 list_df_[k] = make_match(df2, df, subset, ["key"], dropna_filters)
-                clear_console()
-                progress += 1
-            count += 1
-            df1 = return_df(list_df_)
+        df1 = return_df(list_df_)
     else:
-        count = 0
-        for j in keys_to:
+        for j in tqdm(keys_to, desc="Join keys", unit="key"):
             df1["key"] = get_keys(df1, j)
             df2["key"] = get_keys(df2, j)
-            print("Progress : ", "{:.2%}".format(count / len(keys_to)))
-            print("aggregation : ", "{:,}".format(count))
-            print(
-                "Total Size df1: ",
-                "{:,}".format(len(df1)),
-                "| Total Size df2: ",
-                "{:,}".format(len(df2)),
-            )
             df1 = make_match(df2, df1, subset, ["key"], dropna_filters)
-            clear_console()
-            count += 1
-    df1 = df1.drop(columns=["key"])
+    if "key" in df1.columns:
+        df1 = df1.drop(columns=["key"])
     return df1
 
 

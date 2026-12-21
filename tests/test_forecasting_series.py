@@ -53,9 +53,9 @@ class FakeScaler:
 
 
 def test_forecasting():
-    """Multi-step predictions are appended to the training series."""
+    """Predictions are appended until the series reaches the target length m."""
     train = np.zeros((2, 5, 1))
-    out = forecasting(FakeModel(), train, 5, FakeScaler(), steps=3)
+    out = forecasting(FakeModel(), train, 8, FakeScaler(), steps=1)
     assert out.shape == (2, 8)
     assert np.all(out[:, 5:] == 1.0)
     assert np.all(out[:, :5] == 0.0)

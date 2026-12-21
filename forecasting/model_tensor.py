@@ -39,7 +39,10 @@ class SimpleNetRNN(tf.keras.models.Model):
             ]
         )
 
-    @tf.function(input_signature=[tf.TensorSpec([None, None, 1], tf.float32)])
+    # NOTE: no @tf.function(input_signature=...) decorator here. Keras adds a
+    # 'training' flag to the exported signature when the decorator is present,
+    # which breaks TFSMLayer (keyword-only signature) and prevents the model
+    # from being reloaded/trained from a plain .keras export.
     def call(self, x):
         """
         Forward the input sequence through the RNN layers.
@@ -244,29 +247,40 @@ def make_predictions(model, input_model, n_steps):
     """
     Generate multi-step-ahead predictions with a trained model.
 
+    At each iteration the model is fed the LAST ``n`` timesteps of the
+    (augmented) series -- the window it was trained on -- and its
+    prediction is appended; the process repeats until the series has been
+    extended by ``n_steps`` columns.
+
     Parameters
     ----------
     - model: keras.Model, trained forecasting model
-    - input_model: Tensor of shape (n_series, time_steps, 1), input series
-    - n_steps: int, number of prediction steps
+    - input_model: ndarray of shape (n_series, time_steps, 1), input series
+    - n_steps: int, number of timesteps to extend the series by
 
     Returns
     -------
-    - ndarray of shape (n_series, time_steps + n_steps * n_steps), extended series
+    - ndarray of shape (n_series, time_steps + n_steps), extended series
     """
-    X = input_model.copy()
-    for step_ahead in range(n_steps):
-        y_pred_one = model.predict(X[:, step_ahead:], verbose=0)
+    X = np.copy(input_model)
+    if X.ndim == 2:
+        X = X[:, :, np.newaxis]
+    n = X.shape[1]
+    target = X.shape[1] + n_steps
+
+    while X.shape[1] < target:
+        # Feed the last ``n`` timesteps (the training window), not a prefix.
+        y_pred_one = model.predict(X[:, -n:], verbose=0)
         y_pred_one = y_pred_one[:, :, np.newaxis]
         X = np.concatenate((X, y_pred_one), axis=1)
 
-    return X[:, :, 0]
+    return X[:, :target, 0]
 
 
 if __name__ == "__main__":
     num_series = 800
     series_size = 100
-    n_steps = 14  # For SimpleNetRNN use 4
+    n_steps = 14
 
     input_serie = generate_series(num_series, series_size, incline=False)
     y_new = input_serie.copy()
@@ -283,7 +297,58 @@ if __name__ == "__main__":
 
     optimizer = tf.keras.optimizers.Adam(learning_rate=0.01)
     # optimizer = tf.keras.optimizers.SGD(learning_rate=0.01)
-    # model = SimpleNetRNN(n_neurons=10, output_units=n_steps)
+
+    early_stopping = tf.keras.callbacks.EarlyStopping(
+        monitor="val_loss", patience=10, restore_best_weights=True
+    )
+
+    reduce_lr = tf.keras.callbacks.ReduceLROnPlateau(
+        monitor="val_loss", factor=0.5, patience=5, min_lr=1e-6
+    )
+
+    callbacks = [PrintDot(), early_stopping, reduce_lr]
+
+    # --- Train the SimpleNetRNN variant and export it as the SavedModel at
+    # ./models/model_tensor, replacing the previous export. Since the
+    # @tf.function decorator was removed from SimpleNetRNN.call, the exported
+    # signature accepts a single positional input, so TFSMLayer can load it.
+    rnn_model = SimpleNetRNN(n_neurons=10, output_units=n_steps)
+    # Keras 3 ties an optimizer instance to the variables it was first built
+    # with, so each model needs its own optimizer instance.
+    rnn_model.compile(
+        loss="mse", optimizer=tf.keras.optimizers.Adam(learning_rate=0.01), metrics=["mae"]
+    )
+    rnn_model.fit(
+        x_train[:, :, np.newaxis],
+        y_train,
+        epochs=10_000,
+        validation_split=0.2,
+        callbacks=callbacks,
+    )
+    # Export relative to this file, replacing any previous export.
+    # TF's file_io fails on non-ASCII paths (e.g. usernames with accents),
+    # so export to an ASCII-safe temporary dir first and then move it.
+    import shutil
+    import tempfile
+
+    export_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "model_tensor")
+    if os.path.exists(export_dir):
+        shutil.rmtree(export_dir)
+    tmp_export = os.path.join(tempfile.gettempdir(), "model_tensor_export")
+    if os.path.exists(tmp_export):
+        shutil.rmtree(tmp_export)
+    # Export with a fully dynamic time dimension: without an explicit
+    # input_signature, Keras bakes the shape seen during fit (e.g. 93
+    # timesteps) into the SavedModel, and the model then rejects any other
+    # window length with a TensorArrayV2Read error.
+    rnn_model.export(
+        tmp_export,
+        input_signature=[tf.TensorSpec([None, None, 1], tf.float32)],
+    )
+    os.makedirs(os.path.dirname(export_dir), exist_ok=True)
+    shutil.move(tmp_export, export_dir)
+
+    # --- Train the SimpleNetGRU variant. ---
     model = SimpleNetGRU(
         filters=64,
         kernel_size=3,
@@ -295,22 +360,17 @@ if __name__ == "__main__":
         bidirectional=True,
         num_heads=4,
     )
-    # model(x_train[:, :, np.newaxis])
+    model(x_train[:, :, np.newaxis])
 
-    early_stopping = tf.keras.callbacks.EarlyStopping(
-        monitor="val_loss", patience=10, restore_best_weights=True
+    model.compile(
+        loss="mse", optimizer=tf.keras.optimizers.Adam(learning_rate=0.01), metrics=["mae"]
     )
-
-    reduce_lr = tf.keras.callbacks.ReduceLROnPlateau(
-        monitor="val_loss", factor=0.5, patience=5, min_lr=1e-6
-    )
-    model.compile(loss="mse", optimizer=optimizer, metrics=["mae"])
     history = model.fit(
         x_train[:, :, np.newaxis],
         y_train,
         epochs=10_000,
         validation_split=0.2,
-        callbacks=[PrintDot(), early_stopping, reduce_lr],
+        callbacks=callbacks,
     )
 
     # savel model
@@ -327,7 +387,7 @@ if __name__ == "__main__":
     plt.xlabel("Epoch")
     plt.ylabel("Loss")
     plt.show()
-    n_pred = 4
+    n_pred = 56
     X = make_predictions(model, x_train[:, :, np.newaxis], n_steps=n_pred)
     print(X.shape)
     X = scaler.scale(X)
@@ -335,8 +395,8 @@ if __name__ == "__main__":
     for i in range(5):
         plt.plot(range(len(input_serie[i, :])), input_serie[i, :], "o-", label="real value")
         plt.plot(
-            range(len(X[i, :]))[-n_steps * n_pred :],
-            X[i, :][-n_steps * n_pred :],
+            range(len(X[i, :]))[-n_pred:],
+            X[i, :][-n_pred:],
             "-r",
             label="prediction",
         )

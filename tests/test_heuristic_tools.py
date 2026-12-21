@@ -24,7 +24,7 @@ def test_split_file_and_recombine(tmp_path):
     assert len(parts) > 1
 
     output = tmp_path / "recombined.txt"
-    recombine_files("data.txt_part_*", str(output))
+    recombine_files(str(tmp_path / "data.txt_part_*"), str(output))
     assert output.read_text() == original.read_text()
 
 
@@ -46,4 +46,4 @@ def test_recombine_and_split_missing_files(tmp_path, capsys):
     """A pattern without matches returns None instead of raising."""
     result = recombine_and_split(str(tmp_path / "nothing_part_*"))
     assert result is None
-    assert "No se encontraron archivos" in capsys.readouterr().out
+    assert "No files found" in capsys.readouterr().out

@@ -1,5 +1,13 @@
 """Streamlit app for the GRASP delivery routing heuristic."""
 
+import os
+import sys
+
+# Make the repository root importable regardless of the launch directory.
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -9,8 +17,9 @@ from workflow.heuristic.figure import plotly_figure_1
 from workflow.heuristic.grasp import grasp
 from workflow.heuristic.tools import recombine_and_split
 
-data = pd.read_csv("heuristic/ubicaciones.csv")
-pattern = "heuristic/evalu.txt_part_*"
+_DATA_DIR = os.path.join(_REPO_ROOT, "heuristic")
+data = pd.read_csv(os.path.join(_DATA_DIR, "ubicaciones.csv"))
+pattern = os.path.join(_DATA_DIR, "evalu.txt_part_*")
 evalu = recombine_and_split(pattern)
 
 st.title("Optimización de Territorios Usando Heurística GRASP")

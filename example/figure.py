@@ -18,25 +18,25 @@ def plotly_figure_1(data):
     """
 
     t1_box = go.Box(
-        name="Largo del sépalo (cm)",
+        name="Sepal length (cm)",
         y=data["sepal length (cm)"],
         marker=dict(color="rgba(160,160,50,0.7)"),
     )
 
     t2_box = go.Box(
-        name="Ancho del sépalo (cm)",
+        name="Sepal width (cm)",
         y=data["sepal width (cm)"],
         marker=dict(color="rgba(50,160,150,0.7)"),
     )
 
     t3_box = go.Box(
-        name="Largo del pétalo (cm)",
+        name="Petal length (cm)",
         y=data["petal length (cm)"],
         marker=dict(color="rgba(160,60,150,0.7)"),
     )
 
     t4_box = go.Box(
-        name="Ancho del pétalo (cm)",
+        name="Petal width (cm)",
         y=data["petal width (cm)"],
         marker=dict(color="rgba(150,160,150,0.7)"),
     )

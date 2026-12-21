@@ -85,7 +85,7 @@ def plot_displot(df_series, data_pred, i=0):
     - plotly.graph_objects.Figure: histogram with marginal box plot
     """
     df_series["prediction"] = data_pred[i, : len(df_series)]
-    # plotly figure
-    values = [i, -1]
+    # plotly figure: real series column + the appended prediction column
+    values = [i, len(df_series.columns) - 1]
     fig = px.histogram(df_series, y=df_series.iloc[:, values].columns, marginal="box")
     return fig

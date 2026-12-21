@@ -47,12 +47,37 @@ def create_train_test_set(data_series, p_train=0.7, steps=4):
     return [x_train, y_train], [x_test, y_test]
 
 
-def forecasting(model, train, m, scaler, steps=4):
-    """Run multi-step-ahead forecasting with a trained model."""
-    data_pred = np.copy(train)
+def forecasting(model, train, m, scaler):
+    """
+    Run multi-step-ahead forecasting with a trained model.
 
-    for step_ahead in range(steps):
-        y_pred_one = model.predict(data_pred[:, step_ahead:], verbose=0)
+    At each iteration the model is fed the LAST ``n`` timesteps of the
+    (augmented) series and predicts the next ``steps`` values; the prediction
+    is appended and the process repeats until the series reaches ``m``
+    timesteps.
+
+    Parameters
+    ----------
+    - model: trained model with a ``.predict`` interface
+    - train: input window of shape (n_series, n, 1) (or (n_series, n))
+    - m: int, target series length (number of timesteps to reach)
+    - scaler: DataScaler used to rescale the data before training
+
+    Returns
+    -------
+    ndarray of shape (n_series, m), predictions rescaled back to the
+    original data space
+    """
+    data_pred = np.copy(train)
+    if data_pred.ndim == 2:
+        data_pred = data_pred[:, :, np.newaxis]
+    n = data_pred.shape[1]
+
+    while data_pred.shape[1] < m:
+        # Feed the last ``n`` timesteps (the window the model was trained on).
+        y_pred_one = model.predict(data_pred[:, -n:], verbose=0)
         data_pred = np.concatenate([data_pred, y_pred_one[:, :, np.newaxis]], axis=1)
-    series_pred = scaler.scale(np.copy(data_pred[:, :, 0]))
+
+    data_pred = data_pred[:, :m, 0]
+    series_pred = scaler.scale(np.copy(data_pred))
     return series_pred

@@ -1,5 +1,13 @@
 """Streamlit app for credit card fraud detection with self-organizing maps."""
 
+import os
+import sys
+
+# Make the repository root importable regardless of the launch directory.
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
 import matplotlib.pyplot as plt
 import streamlit as st
 from pylab import bone, colorbar, pcolor, plot
@@ -18,7 +26,11 @@ dataset, features, isFraud = getData()
 features, sc = transformData(features)
 
 # Cargar el modelo SOM
-models = {"Self-Organizing Map": load_model("./fraud_detection/som.p")}
+models = {
+    "Self-Organizing Map": load_model(
+        os.path.join(_REPO_ROOT, "fraud_detection", "som.p")
+    )
+}
 
 # Configuración del layout
 st.set_page_config(page_title="Detección de Fraudes", layout="wide")

@@ -1,66 +1,101 @@
-# Workflow :octocat:
- From Lab to Production Projects using Streamlit
+# Workflow 🛠️
 
-## Setup
+From lab notebooks to production-ready machine learning projects.
 
-The project is pip-installable, so you can install the library directly from GitHub:
+A pip-installable Python package with practical utilities built while working
+on real projects: dataframe partial joins, time series forecasting with neural
+networks, fraud detection with self-organizing maps, GRASP heuristics for
+territory optimization, machine translation (Spanish → English), and
+Streamlit demo apps.
+
+## Requirements
+
+- Python 3.10 or 3.11 (pinned by `tensorflow==2.15.0`)
+
+## Installation
+
+Install directly from GitHub:
 
 ```bash
 pip install git+https://github.com/jzsmoreno/Workflow
 ```
 
-This installs the `workflow` package (partial joins, forecasting, fraud
-detection, GRASP heuristic, machine translation, etc.). The Streamlit demo
-apps live in the repository itself; to run them, clone the repository:
+Or for development (editable install with test dependencies):
 
 ```bash
 git clone https://github.com/jzsmoreno/Workflow.git
 cd Workflow
-pip install -e .
+pip install -e ".[dev]"
 ```
 
-To create and activate the virtual environment, follow these steps:
+## What's inside
 
-**Using `conda`**
+| Module | Description |
+|---|---|
+| `workflow.dataframe_partial_join` | Memory-efficient progressive merges for large dataframes (`partial_merge`, `make_match`) |
+| `workflow.forecasting` | Time series preprocessing, train/test splitting and multi-step neural forecasting |
+| `workflow.fraud_detection` | Anomaly/fraud detection with self-organizing maps (MinSom) |
+| `workflow.heuristic` | GRASP metaheuristic for territory optimization and file utilities |
+| `workflow.translator` | Spanish → English translation helpers (Google, MyMemory, and a local opus-mt transformer) |
+
+## Quick examples
+
+### Partial join
+
+Merge two large dataframes progressively, key by key, without loading all
+intermediate matches into memory:
+
+```python
+from workflow.dataframe_partial_join.main import partial_merge
+
+merged = partial_merge(df1, df2, keys_to=[["customer_id"], ["customer_id", "product_id"]])
+```
+
+### Forecasting
+
+```python
+from workflow.forecasting.series import create_train_test_set
+from workflow.forecasting.figure import plot_series
+
+(x_train, y_train), (x_test, y_test) = create_train_test_set(data, p_train=0.7, steps=4)
+```
+
+### Fraud detection
+
+```python
+from workflow.fraud_detection.Soms_FraudDetection import somTrained
+
+som_model = somTrained(features, x=10, y=10, sigma=0.5, learning_rate=0.01)
+```
+
+### Translation
+
+```python
+from workflow.translator.base_translator import Helsinki
+
+translator = Helsinki()
+print(translator.translate_text("Hola, mundo"))
+```
+
+## Running the Streamlit apps
+
+The demo apps live in `example/`:
 
 ```bash
-$ conda create -n streamlit python=3.7
-
-# Activate the virtual environment:
-$ conda activate streamlit
-
-# To deactivate (when you're done):
-(streamlit)$ conda deactivate
+streamlit run example/app.py
 ```
 
-**Using `virtualenv`**
+This launches an interactive Iris species predictor: explore the dataset,
+tune flower measurements with sidebar sliders, and get a prediction with
+class probabilities from a decision tree.
+
+## Testing
 
 ```bash
-# In this case I'm supposing that your latest python3 version is 3.7
-$ virtualenv streamlit --python=python3
-
-# Activate the virtual environment:
-$ source streamlit/bin/activate
-
-# To deactivate (when you're done):
-(streamlit)$ deactivate
+pip install -e ".[dev]"
+pytest tests
 ```
 
-To install the requirements using `pip`, once the virtual environment is active:
-```bash
-(streamlit)$ pip install -r requirements.txt
-```
+## License
 
-#### Running the script
-
-Finally, if you want to run the main script:
-```bash
-$ streamlit run example/app.py
-```
-#### Other models
-
-If you want to use another AI model, for example the forecasting model, run the following command line:
-
-```bash
-$ streamlit run forecasting/app.py
-```
+MIT — see [LICENSE](LICENSE).

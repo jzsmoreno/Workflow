@@ -28,8 +28,8 @@ def plotly_figure_1(data: pd.DataFrame, asig: List[List[int]]) -> "plotly.graph_
         Configured Plotly scatter map figure.
     """
 
-    data.insert(loc=6, column="Reparto", value=0)
-    data.insert(loc=6, column="Día", value="")
+    data.insert(loc=len(data.columns), column="Reparto", value=0)
+    data.insert(loc=len(data.columns), column="Día", value="")
     dia = ["Lunes", "Martes", "Miercoles", "Jueves", "Viernes", "Sabado"]
     for i in range(len(asig)):
         for j in range(len(asig[i])):
@@ -37,16 +37,14 @@ def plotly_figure_1(data: pd.DataFrame, asig: List[List[int]]) -> "plotly.graph_
                 data.loc[j:j, ("Reparto")] = i
                 data.loc[j:j, ("Día")] = data["Día"][j] + " " + dia[i]
 
-    fig = px.scatter_mapbox(
+    fig = px.scatter_geo(
         data,
         lat="lat",
         lon="lon",
         hover_name="Id_Cliente",
         hover_data=["Vol_Entrega", "Día"],
         color="Reparto",
-        zoom=10,
         height=300,
     )
-    fig.update_layout(mapbox_style="open-street-map")
     fig.update_layout(margin={"r": 0, "t": 0, "l": 0, "b": 0})
     return fig
