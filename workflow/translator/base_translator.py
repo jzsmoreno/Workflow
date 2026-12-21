@@ -14,7 +14,7 @@ class Helsinki:
     """Artificial intelligence model for translating from Spanish to English."""
 
     def __init__(self):
-        pass
+        """Initialize the translation helpers (tokenizer and model are loaded at module level)."""
 
     def translate_text(self, text: str, target: str = "en") -> str:
         """
@@ -75,6 +75,7 @@ class Helsinki:
                     dict_ = dict(zip(keys_, values_))
 
                     def translate_columns(x):
+                        """Translate a unique value using the precomputed dictionary."""
                         try:
                             return dict_[x]
                         except:
@@ -84,6 +85,16 @@ class Helsinki:
         return data
 
     def _translate_text_ai(self, text: str) -> str:
+        """Translate a single text using the local opus-mt-es-en transformer model.
+
+        Parameters
+        ----------
+        - text: str, Spanish text to translate
+
+        Returns
+        -------
+        - str: English translation of text
+        """
         batch = tokenizer([text], return_tensors="pt")
         generated_ids = model.generate(**batch)
         return tokenizer.batch_decode(generated_ids, skip_special_tokens=True)[0]
