@@ -146,3 +146,12 @@ heuristic/evalu.txt
 *.data
 *.pdf
 .ruff_cache/
+
+# HF cache folders
+example/hub/
+example/datasets/
+example/assets/
+example/transformers/
+
+# generated dataset
+example/dataset_covariates.parquet

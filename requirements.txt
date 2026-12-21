@@ -9,6 +9,8 @@ transformers
 likelihood
 minisom
 tensorflow>=2.15.0
+statsmodels
+polars
 nbformat
 torch
 torchaudio
