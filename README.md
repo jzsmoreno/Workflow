@@ -10,7 +10,17 @@ Streamlit demo apps.
 
 ## Requirements
 
-- Python 3.10 or 3.11 (pinned by `tensorflow==2.15.0`)
+- Python 3.10 or 3.11
+- Core dependencies (installed automatically from `requirements.txt`):
+  - **TensorFlow** (`tensorflow>=2.15.0`) and **PyTorch** (`torch`, `torchaudio`, `torchvision`)
+    for the neural forecasting and translation models
+  - **pandas**, **numpy**, **scipy**, **scikit-learn**, **matplotlib**, **plotly**
+    for data handling, preprocessing and visualization
+  - **streamlit** for the demo apps
+  - **deep-translator**, **transformers** for machine translation
+  - **likelihood**, **minisom**, **numba**, **tqdm**, **nbformat** for the
+    forecasting data generation, self-organizing maps, accelerated kernels and
+    notebook utilities
 
 ## Installation
 
