@@ -1,3 +1,5 @@
+"""Custom Keras models for multi-step time series forecasting."""
+
 import os
 
 os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"
@@ -12,7 +14,18 @@ from likelihood.tools import *
 
 @tf.keras.utils.register_keras_serializable(package="Custom", name="SimpleNetRNN")
 class SimpleNetRNN(tf.keras.models.Model):
+    """Simple stacked RNN model for sequence prediction."""
+
     def __init__(self, n_neurons, output_units, **kwargs):
+        """
+        Initialize the RNN layers of the model.
+
+        Parameters
+        ----------
+        - n_neurons: int, number of neurons in the recurrent layers
+        - output_units: int, number of output neurons
+        - **kwargs: model configuration passed to tf.keras.models.Model
+        """
         super().__init__(**kwargs)
         self.n_neurons = n_neurons
         self.output_units = output_units
@@ -28,10 +41,22 @@ class SimpleNetRNN(tf.keras.models.Model):
 
     @tf.function(input_signature=[tf.TensorSpec([None, None, 1], tf.float32)])
     def call(self, x):
+        """
+        Forward the input sequence through the RNN layers.
+
+        Parameters
+        ----------
+        - x: Tensor of shape (batch_size, time_steps, 1), input sequence
+
+        Returns
+        -------
+        - Tensor of shape (batch_size, output_units), predictions
+        """
         x = self.network(x)
         return x
 
     def get_config(self):
+        """Return the model configuration for serialization."""
         config = super().get_config()
 
         config.update(
@@ -199,13 +224,36 @@ class SimpleNetGRU(tf.keras.Model):
 
 
 class PrintDot(tf.keras.callbacks.Callback):
+    """Callback that prints a dot at the end of every training epoch."""
+
     def on_epoch_end(self, epoch, logs):
+        """
+        Print a dot, adding a line break every 100 epochs.
+
+        Parameters
+        ----------
+        - epoch: int, current training epoch
+        - logs: dict, metrics of the current epoch (unused)
+        """
         if epoch % 100 == 0:
             print("")
         print(".", end="")
 
 
 def make_predictions(model, input_model, n_steps):
+    """
+    Generate multi-step-ahead predictions with a trained model.
+
+    Parameters
+    ----------
+    - model: keras.Model, trained forecasting model
+    - input_model: Tensor of shape (n_series, time_steps, 1), input series
+    - n_steps: int, number of prediction steps
+
+    Returns
+    -------
+    - ndarray of shape (n_series, time_steps + n_steps * n_steps), extended series
+    """
     X = input_model.copy()
     for step_ahead in range(n_steps):
         y_pred_one = model.predict(X[:, step_ahead:], verbose=0)

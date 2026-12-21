@@ -1,10 +1,22 @@
+"""Decision tree classifier for the Iris dataset."""
+
 from sklearn import tree
 from sklearn.datasets import load_iris
 
 
 def iris_classifier(verbose=False):
-    """Basic Decision Tree Classifier for Iris problem.
+    """
+    Build and train a decision tree classifier for the Iris problem.
+
     Based on: http://scikit-learn.org/stable/modules/tree.html
+
+    Parameters
+    ----------
+    - verbose: bool, if True, render the tree as a Graphviz source file named "iris"
+
+    Returns
+    -------
+    - sklearn.tree.DecisionTreeClassifier: trained decision tree classifier
     """
 
     # Load dataset:

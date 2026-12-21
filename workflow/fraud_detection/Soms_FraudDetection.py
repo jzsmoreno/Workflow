@@ -1,4 +1,5 @@
-"""
+"""Credit card fraud detection with self-organizing maps (SOM).
+
 Created on Tue Jan 12 18:44:38 2021
 
 @author: J. Ivan Avalos
@@ -19,6 +20,15 @@ from sklearn.preprocessing import MinMaxScaler
 
 #################### Importamos el data set ####################
 def getData():
+    """
+    Load the credit card applications dataset.
+
+    Returns
+    -------
+    - dataset: pandas.DataFrame, full dataset
+    - features: ndarray, feature matrix (all columns but the last)
+    - isFraud: ndarray, fraud labels (last column)
+    """
     dataset = pd.read_csv("fraud_detection/data/Credit_Card_Applications.csv")
     # Obtenemos las caracteristicas
     features = dataset.iloc[:, :-1].values
@@ -29,6 +39,18 @@ def getData():
 
 #################### Preprocesamiento de los datos ####################
 def transformData(features):
+    """
+    Transform features to the [0, 1] range with a MinMax scaler.
+
+    Parameters
+    ----------
+    - features: ndarray, feature matrix to scale
+
+    Returns
+    -------
+    - features: ndarray, scaled features in [0, 1]
+    - sc: MinMaxScaler, fitted scaler for inverse transformation
+    """
     sc = MinMaxScaler(feature_range=(0, 1))
     # Transformamos los datos en el rango [0,1]
     features = sc.fit_transform(features)
@@ -36,16 +58,23 @@ def transformData(features):
 
 
 #################### Entrenamiento SOM ####################
-"""
-- x, y son las dimensiones del SOM:
-    ejemplo: si x = 10, y = 10, entonces se formaran 100 clusters
-- input_len es la dimension de las instancias
-- sigma es el radio de barrido
-- learning_rate es la tasa de aprendizaje, indica que tan rapido se disminuye el radio
-"""
-
-
 def somTrained(features, x=10, y=10, sigma=0.5, learning_rate=0.01, num_iteration=1000):
+    """
+    Train a self-organizing map on the given features.
+
+    Parameters
+    ----------
+    - features: ndarray, training instances
+    - x: int, number of SOM neurons per row
+    - y: int, number of SOM neurons per column
+    - sigma: float, neighborhood radius
+    - learning_rate: float, learning rate, controls how fast the radius decreases
+    - num_iteration: int, number of training iterations
+
+    Returns
+    -------
+    - som: MiniSom, trained self-organizing map
+    """
     num_features = features.shape[1]
     som = MiniSom(x=x, y=y, input_len=num_features, sigma=sigma, learning_rate=learning_rate)
     som.random_weights_init(features)
@@ -54,6 +83,20 @@ def somTrained(features, x=10, y=10, sigma=0.5, learning_rate=0.01, num_iteratio
 
 
 def getFrauds(som, features, dist_int, sc):
+    """
+    Return the potential frauds found in the SOM mapping.
+
+    Parameters
+    ----------
+    - som: MiniSom, trained self-organizing map
+    - features: ndarray, feature matrix to map
+    - dist_int: float, minimum distance to the nearest neuron to consider a fraud
+    - sc: MinMaxScaler, scaler used to inverse-transform the results
+
+    Returns
+    -------
+    - ndarray: potential frauds in the original feature space
+    """
     # Obtención los clusters
     mappings = som.win_map(features)
 
@@ -79,6 +122,18 @@ def getFrauds(som, features, dist_int, sc):
 
 
 def getMetrics(dataset, fraud_id):
+    """
+    Compute accuracy, precision, recall and F1-score for the fraud predictions.
+
+    Parameters
+    ----------
+    - dataset: pandas.DataFrame, dataset with CustomerID and Class columns
+    - fraud_id: ndarray, predicted fraud customer ids
+
+    Returns
+    -------
+    - list of float: [accuracy, precision, recall, f1_score] in percent
+    """
     # Variables to keep track of the number of correct and total predictions
     true_positives = 0  # Correctly predicted frauds
     true_negatives = 0  # Correctly predicted non-frauds
@@ -133,12 +188,37 @@ def getMetrics(dataset, fraud_id):
 
 
 def load_model(filepath):
+    """
+    Load a trained SOM model from a pickle file.
+
+    Parameters
+    ----------
+    - filepath: str, path to the pickle file
+
+    Returns
+    -------
+    - MiniSom: trained self-organizing map
+    """
     # Load the trained model from the file
     model = pickle.load(open(filepath, "rb"))
     return model
 
 
 def model(x, theta, sc=None, dataset=None):
+    """
+    Evaluate a SOM parameter configuration and return its metrics.
+
+    Parameters
+    ----------
+    - x: ndarray, feature matrix
+    - theta: ndarray, [nx, ny, sigma, learning_rate, num_iterations, dist_int]
+    - sc: MinMaxScaler or None, scaler used to inverse-transform the results
+    - dataset: pandas.DataFrame or None, dataset used to compute the metrics
+
+    Returns
+    -------
+    - ndarray: [accuracy, precision, recall, f1_score] of the configuration
+    """
     # Apply the MinSom model to the input data
     nx = int(round(theta[0], 0))
     ny = int(round(theta[1], 0))
@@ -158,6 +238,25 @@ def model(x, theta, sc=None, dataset=None):
 def getBestModel(
     x, model, iterations: int = 100, num_models: int = 10, sc=None, dataset=None, patience: int = 5
 ) -> MiniSom:
+    """
+    Search for the best SOM hyperparameters using random walkers.
+
+    Parameters
+    ----------
+    - x: ndarray, feature matrix
+    - model: callable, evaluation function of a SOM configuration
+    - iterations: int, maximum number of iterations per walker
+    - num_models: int, number of random-walker runs
+    - sc: MinMaxScaler or None, scaler used to inverse-transform the results
+    - dataset: pandas.DataFrame or None, dataset used to compute the metrics
+    - patience: int, consecutive runs without improvement before stopping
+
+    Returns
+    -------
+    - best_model: MiniSom or None, best trained self-organizing map
+    - mean_performance: list of lists, metrics of the evaluated models
+    - best_parameters: ndarray, hyperparameters of the best model
+    """
     # Initialize the best model and its performance
     best_model = None
     mean_performance = []

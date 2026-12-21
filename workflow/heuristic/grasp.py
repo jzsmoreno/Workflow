@@ -1,3 +1,5 @@
+"""GRASP algorithm implementation for the delivery routing problem."""
+
 import random
 from typing import List, Union
 
@@ -21,7 +23,8 @@ def centros(
     threshold_1: float = THRESHOLD_1,
     threshold_2: float = THRESHOLD_2,
 ) -> List[int]:
-    """Select distribution centers for the GRASP construction phase.
+    """
+    Select distribution centers for the GRASP construction phase.
 
     This function builds a list of center customer IDs by randomly choosing an initial
     customer with frequency equal to 1, then iteratively selecting subsequent centers
@@ -29,23 +32,15 @@ def centros(
 
     Parameters
     ----------
-    X : `list` or `numpy.ndarray`
-        Customer array-like structure where each element contains at least:
-        `[Id_Cliente, Frecuencia, Vol_Entrega, lat, lon]`.
-    evalu : `list`
-        Distance/cost matrix where `evalu[i]` contains distances from center `i` to
-        all candidates.
-    n_days : `int`
-        Number of delivery days (number of centers to select).
-    threshold_1 : `float`, optional
-        Threshold multiplier used to choose the second center.
-    threshold_2 : `float`, optional
-        Threshold multiplier used for subsequent centers.
+    - X: list or numpy.ndarray, customers where each element is [Id_Cliente, Frecuencia, Vol_Entrega, lat, lon]
+    - evalu: list of lists, distance/cost matrix where evalu[i] contains distances from center i
+    - n_days: int, number of delivery days (number of centers to select)
+    - threshold_1: float, threshold multiplier used to choose the second center
+    - threshold_2: float, threshold multiplier used for subsequent centers
 
     Returns
     -------
-    list
-        List of selected center IDs (1-based IDs as stored in `X[...][0]`).
+    - list of int: selected center IDs (1-based IDs as stored in X[...][0])
     """
     C = []
     aux = random.choice(X)
@@ -91,37 +86,25 @@ def clientes(
     volume_limit_factor: float = VOLUME_FACTOR,
     client_limit_factor: float = CLIENT_LIMIT_FACTOR,
 ) -> None:
-    """Assign customers to selected centers respecting frequency and capacity limits.
+    """
+    Assign customers to selected centers respecting frequency and capacity limits.
 
     Parameters
     ----------
-    C : `list`
-        Selected centers IDs (1-based, matching customer IDs in `X`).
-    X : `list` or `numpy.ndarray`
-        Customer array-like structure where each element contains at least:
-        `[Id_Cliente, Frecuencia, Vol_Entrega, lat, lon]`.
-    asig : `list`
-        Assignment matrix to be filled with 1s.
-        Shape: `[n_days][len(X)]`, where `asig[i][j] == 1` means customer `j` assigned to day `i`.
-    frec : `list`
-        Mutable remaining delivery frequency per customer index.
-    data : `pandas.DataFrame`
-        Source customer data; must include columns `Frecuencia` and `Vol_Entrega`.
-    evalu : `list`
-        Distance/cost matrix used for selecting the next customer for each center.
-    n_days : `int`
-        Number of delivery days/centers.
-    c1 : `float`, optional
-        Large penalty value used in the selection process.
-    volume_limit_factor : `float`, optional
-        Multiplier applied to the average per-day volume limit.
-    client_limit_factor : `float`, optional
-        Multiplier applied to the average per-day customer limit.
+    - C: list of int, selected centers IDs (1-based, matching customer IDs in X)
+    - X: list or numpy.ndarray, customers where each element is [Id_Cliente, Frecuencia, Vol_Entrega, lat, lon]
+    - asig: list of lists, assignment matrix [n_days][len(X)] filled with 1s in-place
+    - frec: list of int, mutable remaining delivery frequency per customer index
+    - data: pandas.DataFrame, source customer data with Frecuencia and Vol_Entrega columns
+    - evalu: list of lists, distance/cost matrix used to select the next customer
+    - n_days: int, number of delivery days/centers
+    - c1: float, large penalty value used in the selection process
+    - volume_limit_factor: float, multiplier applied to the average per-day volume limit
+    - client_limit_factor: float, multiplier applied to the average per-day customer limit
 
     Returns
     -------
-    None
-        The function updates `asig` and `frec` in-place.
+    - None: the function updates asig and frec in-place
     """
     c2 = c1 * 10
     ntotal = len(X)
@@ -187,7 +170,6 @@ def clientes(
                 break
 
 
-# Función principal del algoritmo GRASP
 def grasp(
     data: pd.DataFrame,
     evalu: List[List[float]],
@@ -197,6 +179,23 @@ def grasp(
     volume_limit_factor: float = VOLUME_FACTOR,
     client_limit_factor: float = CLIENT_LIMIT_FACTOR,
 ) -> List[List[int]]:
+    """
+    Run the GRASP algorithm and return the per-day customer assignment.
+
+    Parameters
+    ----------
+    - data: pandas.DataFrame, customer data with Id_Cliente, Frecuencia, Vol_Entrega, lat, lon columns
+    - evalu: list of lists, distance/cost matrix between customers
+    - n_days: int, number of delivery days
+    - threshold_1: float, threshold multiplier used to choose the second center
+    - threshold_2: float, threshold multiplier used for subsequent centers
+    - volume_limit_factor: float, multiplier applied to the average per-day volume limit
+    - client_limit_factor: float, multiplier applied to the average per-day customer limit
+
+    Returns
+    -------
+    - list of lists: assignment matrix [n_days][n_customers] with 1 for assigned customers
+    """
     X = data[["Id_Cliente", "Frecuencia", "Vol_Entrega", "lat", "lon"]].to_numpy()
     ntotal = len(X)
     print("ntotal : ", ntotal)

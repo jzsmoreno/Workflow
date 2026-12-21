@@ -1,3 +1,5 @@
+"""Streamlit app exploring the Iris dataset with a decision tree."""
+
 import numpy as np
 import pandas as pd
 import streamlit as st

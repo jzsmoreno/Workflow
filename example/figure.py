@@ -1,9 +1,21 @@
+"""Plotly figures for the Iris example Streamlit app."""
+
 import plotly as py
 import plotly.graph_objs as go
 
 
 def plotly_figure_1(data):
-    """Creates a nice figure."""
+    """
+    Create a box plot figure of the Iris dataset features.
+
+    Parameters
+    ----------
+    - data: pandas.DataFrame, Iris dataset with the four feature columns
+
+    Returns
+    -------
+    - list of go.Box: one box trace per feature
+    """
 
     t1_box = go.Box(
         name="Largo del sépalo (cm)",
@@ -35,6 +47,17 @@ def plotly_figure_1(data):
 
 
 def plotly_figure_2(data):
+    """
+    Create a 3D scatter figure of the three Iris species.
+
+    Parameters
+    ----------
+    - data: pandas.DataFrame, Iris dataset ordered by species (50 rows each)
+
+    Returns
+    -------
+    - go.Figure: 3D scatter figure with one trace per species
+    """
     # Iris-setosa
     trace_setosa = go.Scatter3d(
         x=data["sepal length (cm)"][:50],

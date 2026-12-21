@@ -1,3 +1,5 @@
+"""Utilities to split large files and recombine them into arrays."""
+
 import glob
 import os
 
@@ -6,6 +8,17 @@ from numpy import loadtxt
 
 
 def recombine_and_split(pattern):
+    """
+    Recombine part files matching a pattern and load them as an array.
+
+    Parameters
+    ----------
+    - pattern: str, glob pattern matching the part files
+
+    Returns
+    -------
+    - list of lists or None: file content as rows, or None on error
+    """
     try:
         # Obtener la lista de archivos que coinciden con el patrón
         part_files = glob.glob(pattern)
@@ -28,6 +41,18 @@ def recombine_and_split(pattern):
 
 
 def split_file(input_file, chunk_size):
+    """
+    Split a file into parts of a given size in bytes.
+
+    Parameters
+    ----------
+    - input_file: str, path of the file to split
+    - chunk_size: int, maximum size of each part in bytes
+
+    Returns
+    -------
+    - None: creates files named input_file_part_N beside the original
+    """
     with open(input_file, "r") as f:
         part_num = 0
         while True:
@@ -42,6 +67,18 @@ def split_file(input_file, chunk_size):
 
 
 def recombine_files(pattern, output_file):
+    """
+    Recombine part files matching a pattern into a single output file.
+
+    Parameters
+    ----------
+    - pattern: str, glob pattern matching the part files
+    - output_file: str, path of the recombined output file
+
+    Returns
+    -------
+    - None: writes the recombined file to output_file
+    """
     try:
         # Obtener la lista de archivos que coinciden con el patrón
         part_files = glob.glob(pattern)

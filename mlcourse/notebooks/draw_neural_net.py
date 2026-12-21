@@ -1,3 +1,5 @@
+"""Utility to draw a neural network cartoon with matplotlib."""
+
 import matplotlib.pyplot as plt
 
 

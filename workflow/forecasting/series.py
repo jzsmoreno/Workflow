@@ -1,10 +1,11 @@
+"""Series preprocessing and multi-step forecasting utilities."""
+
 import numpy as np
 import pandas as pd
-from likelihood.tools import *
-from tensorflow.keras.models import load_model
 
 
 def create_index(data_series, start="2018"):
+    """Create a monthly datetime index for a time series array."""
     n = data_series.shape[1]
     stop = np.datetime64("2018") + np.timedelta64(n, "M")
     date = np.arange(start + "-01", stop, dtype="datetime64[M]")
@@ -12,21 +13,22 @@ def create_index(data_series, start="2018"):
 
 
 def convert_to_df(data_series):
+    """Convert a 2D time series array to a dataframe with a monthly index."""
     return pd.DataFrame(data_series[:, :].T, index=create_index(data_series))
 
 
 def create_train_test_set(data_series, p_train=0.7, steps=4):
     """
-    Divide un conjunto de series temporales (2D) en entrenamiento y prueba, separando por filas (series).
+    Divide a set of time series (2D) into training and test sets, splitting by rows (series).
 
     Parameters
     ----------
-    - data_series: ndarray o array-like de forma (n_series, n_steps)
-    - p_train: float, proporción de series usadas para entrenamiento
-    - steps: int, número de pasos a predecir (al final de cada serie)
+    - data_series: ndarray or array-like of shape (n_series, n_steps)
+    - p_train: float, proportion of series used for training
+    - steps: int, number of steps to predict (at the end of each series)
 
     Returns
-    ----------
+    -------
     - train: [x_train, y_train]
     - test: [x_test, y_test]
     """
@@ -46,6 +48,7 @@ def create_train_test_set(data_series, p_train=0.7, steps=4):
 
 
 def forecasting(model, train, m, scaler, steps=4):
+    """Run multi-step-ahead forecasting with a trained model."""
     data_pred = np.copy(train)
 
     for step_ahead in range(steps):

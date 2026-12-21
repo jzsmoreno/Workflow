@@ -1,10 +1,13 @@
+"""Streamlit app for the GRASP delivery routing heuristic."""
+
 import numpy as np
 import pandas as pd
 import streamlit as st
-from figure import plotly_figure_1
-from grasp import grasp
 from numpy import loadtxt
-from tools import recombine_and_split
+
+from workflow.heuristic.figure import plotly_figure_1
+from workflow.heuristic.grasp import grasp
+from workflow.heuristic.tools import recombine_and_split
 
 data = pd.read_csv("heuristic/ubicaciones.csv")
 pattern = "heuristic/evalu.txt_part_*"

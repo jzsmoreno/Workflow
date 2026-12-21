@@ -1,3 +1,5 @@
+"""Plotly figure for the GRASP delivery assignment."""
+
 from typing import List
 
 import pandas as pd

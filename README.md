@@ -3,12 +3,20 @@
 
 ## Setup
 
-To install the dependencies, you can simply follow this steps.
+The project is pip-installable, so you can install the library directly from GitHub:
 
-Clone the project repository:
+```bash
+pip install git+https://github.com/jzsmoreno/Workflow
+```
+
+This installs the `workflow` package (partial joins, forecasting, fraud
+detection, GRASP heuristic, machine translation, etc.). The Streamlit demo
+apps live in the repository itself; to run them, clone the repository:
+
 ```bash
 git clone https://github.com/jzsmoreno/Workflow.git
 cd Workflow
+pip install -e .
 ```
 
 To create and activate the virtual environment, follow these steps:

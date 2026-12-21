@@ -1,7 +1,16 @@
+"""Streamlit app for credit card fraud detection with self-organizing maps."""
+
 import matplotlib.pyplot as plt
 import streamlit as st
 from pylab import bone, colorbar, pcolor, plot
-from Soms_FraudDetection import getData, getFrauds, getMetrics, load_model, transformData
+
+from workflow.fraud_detection.Soms_FraudDetection import (
+    getData,
+    getFrauds,
+    getMetrics,
+    load_model,
+    transformData,
+)
 
 # Importación del conjunto de datos
 dataset, features, isFraud = getData()

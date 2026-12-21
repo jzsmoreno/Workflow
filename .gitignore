@@ -145,3 +145,4 @@ heuristic/evalu.txt
 *ml-1m*
 *.data
 *.pdf
+.ruff_cache/
