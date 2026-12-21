@@ -104,12 +104,11 @@ def rename_cols(df):
     - pandas.DataFrame: dataframe with the merged columns
     """
     for col in df.columns:
-        if "_x" in col:
-            base_col = col.replace("_x", "")
+        if col.endswith("_x"):
+            base_col = col[:-2]
             if base_col + "_y" in df.columns:
-                df[base_col] = df[base_col + "_x"].fillna(df[base_col + "_y"])
-                df.drop([base_col + "_x", base_col + "_y"], axis=1, inplace=True)
-                df.rename(columns={base_col + "_x": base_col}, inplace=True)
+                df[base_col] = df[col].fillna(df[base_col + "_y"])
+                df.drop([col, base_col + "_y"], axis=1, inplace=True)
     return df
 
 
@@ -129,7 +128,12 @@ def like_filter(df, filters):
     -------
     - list of str: matching column names
     """
-    return [col for i in filters for col in df.filter(like=i).columns]
+    matches = []
+    for f in filters:
+        for col in df.filter(like=f).columns:
+            if col not in matches:
+                matches.append(col)
+    return matches
 
 
 def make_match(df1, df2, subset, key, dropna_filters):
@@ -181,7 +185,7 @@ def return_df(list_df_):
     return pd.concat(list_df_, ignore_index=True)
 
 
-def partial_merge(df1, df2, keys_to, n=None, dropna_filters=[], subset=None):
+def partial_merge(df1, df2, keys_to, n=None, dropna_filters=None, subset=None):
     """
     Merge df1 and df2 progressively on the given key columns.
 
@@ -198,8 +202,10 @@ def partial_merge(df1, df2, keys_to, n=None, dropna_filters=[], subset=None):
     -------
     - pandas.DataFrame: merged dataframe without the temporary key column
     """
+    if dropna_filters is None:
+        dropna_filters = []
     if n:
-        list_df_ = [df1[i : i + n] for i in range(0, df1.shape[0], n)]
+        list_df_ = [df1.iloc[i : i + n].copy() for i in range(0, df1.shape[0], n)]
         count = 0
         for j in keys_to:
             progress = 0
@@ -218,10 +224,8 @@ def partial_merge(df1, df2, keys_to, n=None, dropna_filters=[], subset=None):
                 list_df_[k] = make_match(df2, df, subset, ["key"], dropna_filters)
                 clear_console()
                 progress += 1
-                k += 1
             count += 1
-            if count >= 1:
-                df1 = return_df(list_df_)
+            df1 = return_df(list_df_)
     else:
         count = 0
         for j in keys_to:

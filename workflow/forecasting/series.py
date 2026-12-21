@@ -36,11 +36,11 @@ def create_train_test_set(data_series, p_train=0.7, steps=4):
 
     n_train = int(n_series * p_train)
 
-    # Entrenamiento
+    # Training set
     x_train = data_series[:n_train, :-steps]
     y_train = data_series[:n_train, -steps:]
 
-    # Prueba
+    # Test set
     x_test = data_series[n_train:, :-steps]
     y_test = data_series[n_train:, -steps:]
 

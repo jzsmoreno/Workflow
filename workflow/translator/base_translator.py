@@ -6,15 +6,26 @@ from deep_translator import GoogleTranslator, MyMemoryTranslator
 from pandas.core.frame import DataFrame
 from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
-tokenizer = AutoTokenizer.from_pretrained("Helsinki-NLP/opus-mt-es-en")
-model = AutoModelForSeq2SeqLM.from_pretrained("Helsinki-NLP/opus-mt-es-en")
+_MODEL_NAME = "Helsinki-NLP/opus-mt-es-en"
+_tokenizer = None
+_model = None
+
+
+def _get_model():
+    """Load the opus-mt-es-en tokenizer and model lazily (once, on first use)."""
+    global _tokenizer, _model
+    if _tokenizer is None:
+        _tokenizer = AutoTokenizer.from_pretrained(_MODEL_NAME)
+    if _model is None:
+        _model = AutoModelForSeq2SeqLM.from_pretrained(_MODEL_NAME)
+    return _tokenizer, _model
 
 
 class Helsinki:
-    """Artificial intelligence model for translating from Spanish to English."""
+    """Translation helpers for Spanish-to-English text and tables."""
 
     def __init__(self):
-        """Initialize the translation helpers (tokenizer and model are loaded at module level)."""
+        """The tokenizer and model are loaded lazily on first use."""
 
     def translate_text(self, text: str, target: str = "en") -> str:
         """
@@ -60,35 +71,32 @@ class Helsinki:
         -------
         - pandas.DataFrame: table with the object columns translated to English
         """
-        self.df_table = table
-        data = (self.df_table).copy()
-        for i in data.columns:
-            values_ = []
-            if data[i].dtype == "object":
-                res = data[i].unique()
-                keys_ = [val for val in res if val is not None]
+        data = table.copy()
+        for column in data.columns:
+            if data[column].dtype == "object":
+                keys_ = data[column].dropna().unique()
+                if len(keys_) == 0:
+                    continue
                 try:
-                    num_char = int(keys_[0])
-                    break
-                except:
-                    values_ = [self._translate_text_ai(j) for j in keys_]
-                    dict_ = dict(zip(keys_, values_))
+                    # Skip columns whose unique values look numeric.
+                    int(keys_[0])
+                    continue
+                except (ValueError, IndexError):
+                    pass
+                tokenizer, model = _get_model()
+                values_ = [self._translate_text_ai(tokenizer, model, j) for j in keys_]
+                translation_map = dict(zip(keys_, values_))
 
-                    def translate_columns(x):
-                        """Translate a unique value using the precomputed dictionary."""
-                        try:
-                            return dict_[x]
-                        except:
-                            return x
-
-                    data[i] = data[i].apply(translate_columns)
+                data[column] = data[column].map(translation_map).fillna(data[column])
         return data
 
-    def _translate_text_ai(self, text: str) -> str:
+    def _translate_text_ai(self, tokenizer, model, text: str) -> str:
         """Translate a single text using the local opus-mt-es-en transformer model.
 
         Parameters
         ----------
+        - tokenizer: AutoTokenizer, tokenizer for the model
+        - model: AutoModelForSeq2SeqLM, translation model
         - text: str, Spanish text to translate
 
         Returns

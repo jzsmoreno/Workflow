@@ -20,23 +20,23 @@ def recombine_and_split(pattern):
     - list of lists or None: file content as rows, or None on error
     """
     try:
-        # Obtener la lista de archivos que coinciden con el patrón
+        # Get the list of files matching the pattern
         part_files = glob.glob(pattern)
 
-        # Verificar que se han encontrado archivos
+        # Verify that files were found
         if not part_files:
-            print(f"No se encontraron archivos con el patrón {pattern}")
+            print(f"No files found matching pattern {pattern}")
             return None
         input_file = pattern.replace("_part_*", "")
         recombine_files(pattern, input_file)
 
-        # Convertir la lista de listas a un arreglo NumPy
+        # Convert the file content to a NumPy array
         combined_array = loadtxt(input_file)
 
         return combined_array.tolist()
 
     except Exception as e:
-        print(f"Hubo un error al recombinar los archivos: {e}")
+        print(f"Error while recombining the files: {e}")
         return None
 
 
@@ -56,11 +56,11 @@ def split_file(input_file, chunk_size):
     with open(input_file, "r") as f:
         part_num = 0
         while True:
-            # Leer un chunk de tamaño específico
+            # Read a chunk of the specified size
             chunk = f.read(chunk_size)
             if not chunk:
-                break  # Si ya no hay más contenido, terminamos
-            # Escribir el chunk en un archivo separado
+                break  # No more content left
+            # Write the chunk to a separate part file
             with open(f"{input_file}_part_{part_num}", "w") as part_file:
                 part_file.write(chunk)
             part_num += 1
@@ -80,40 +80,40 @@ def recombine_files(pattern, output_file):
     - None: writes the recombined file to output_file
     """
     try:
-        # Obtener la lista de archivos que coinciden con el patrón
+        # Get the list of files matching the pattern
         part_files = glob.glob(pattern)
 
-        # Verificar que se han encontrado archivos
+        # Verify that files were found
         if not part_files:
-            print(f"No se encontraron archivos con el patrón {pattern}")
+            print(f"No files found matching pattern {pattern}")
             return
 
-        # Ordenar los archivos para asegurarse de que se recombinen en el orden correcto
+        # Sort the files to ensure they are recombined in the correct order
         part_files.sort()
 
-        # Abrir el archivo de salida en modo escritura
+        # Open the output file in write mode
         with open(output_file, "w") as output:
             for part_file in part_files:
                 with open(part_file, "r") as part:
                     output.write(part.read())
 
-        print(f"Archivo recombinado guardado en {output_file}")
+        print(f"Recombined file saved to {output_file}")
 
     except Exception as e:
-        print(f"Hubo un error al recombinar los archivos: {e}")
+        print(f"Error while recombining the files: {e}")
 
 
 if __name__ == "__main__":
     input_file = "heuristic/evalu.txt"
     # Define the pattern that matches your part files
-    pattern = "heuristic/evalu.txt_part_*"  # Ajustar patrón según el nombre de las partes
+    pattern = "heuristic/evalu.txt_part_*"  # Adjust the pattern to your part file names
 
-    split_file(input_file, 50 * 1024 * 1024)  # Dividir en partes de 100MB
+    split_file(input_file, 50 * 1024 * 1024)  # Split into 50MB parts
 
-    # Obtener el contenido combinado como lista de líneas
+    # Get the recombined content as a list of lines
     combined_lines_list = recombine_and_split(pattern)
 
-    # Depuración: Verificar cuántas líneas fueron combinadas
+    # Debugging: check how many lines were combined
     print(f"Total lines combined: {len(combined_lines_list)}")
 
     breakpoint()

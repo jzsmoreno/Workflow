@@ -57,7 +57,7 @@ def transformData(features):
     return features, sc
 
 
-#################### Entrenamiento SOM ####################
+#################### SOM training ####################
 def somTrained(features, x=10, y=10, sigma=0.5, learning_rate=0.01, num_iteration=1000):
     """
     Train a self-organizing map on the given features.
@@ -105,8 +105,8 @@ def getFrauds(som, features, dist_int, sc):
     n = distance_map.shape[0]
     bestIdx = [[i, j] for i in range(n) for j in range(n) if (distance_map[i, j] >= dist_int)]
 
-    # Obtengo los potenciales fraudes
-    fraud_list = []  # Arreglo de numpys con los posibles fraudes
+    # Collect potential frauds
+    fraud_list = []  # List of numpy arrays with the potential frauds
     num_frauds = 0
     for x in bestIdx:
         fraud_list.append(mappings[(x[0], x[1])])
@@ -231,7 +231,7 @@ def model(x, theta, sc=None, dataset=None):
         fraud_id = getFrauds(som, x, dist_int, sc)
         metrics = getMetrics(dataset, fraud_id)
         return np.array(metrics)
-    except:
+    except Exception:
         return np.array([0.0, 0.0, 0.0, 0.0])
 
 
@@ -303,7 +303,7 @@ def getBestModel(
         )
         try:
             n = np.where(error == min(error))[0][0]
-        except:
+        except (IndexError, TypeError):
             print(error)
         _parameters = par[n]
         print("min_error_so_far : ", min_error_so_far)
