@@ -26,11 +26,7 @@ dataset, features, isFraud = getData()
 features, sc = transformData(features)
 
 # Cargar el modelo SOM
-models = {
-    "Self-Organizing Map": load_model(
-        os.path.join(_REPO_ROOT, "fraud_detection", "som.p")
-    )
-}
+models = {"Self-Organizing Map": load_model(os.path.join(_REPO_ROOT, "fraud_detection", "som.p"))}
 
 # Configuración del layout
 st.set_page_config(page_title="Detección de Fraudes", layout="wide")

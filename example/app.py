@@ -3,10 +3,9 @@
 import numpy as np
 import pandas as pd
 import streamlit as st
-from sklearn.datasets import load_iris
-
 from figure import plotly_figure_2
 from iris import iris_classifier
+from sklearn.datasets import load_iris
 
 st.set_page_config(page_title="Iris Species Predictor", page_icon="🌸", layout="wide")
 
@@ -53,9 +52,9 @@ with prediction_tab:
     st.success(f"**Predicted species: {classes[prediction]}**", icon="✅")
 
     st.subheader("Class probabilities")
-    prob_df = pd.DataFrame(
-        {"Class": classes, "Probability": probabilities}
-    ).sort_values("Probability", ascending=False)
+    prob_df = pd.DataFrame({"Class": classes, "Probability": probabilities}).sort_values(
+        "Probability", ascending=False
+    )
     st.bar_chart(prob_df.set_index("Class"), use_container_width=True)
 
     st.subheader("Input features")

@@ -14,6 +14,7 @@ import pandas as pd
 import streamlit as st
 import tensorflow as tf
 from likelihood.tools import *
+
 from workflow.forecasting.figure import *
 from workflow.forecasting.series import *
 
@@ -52,10 +53,7 @@ def _load_trainable_model(saved_path, n_neurons=10):
     # The SavedModel variables dir has no checkpoint manifest; create one so
     # tf.train.list_variables can read it.
     with open(os.path.join(tmp_vars, "checkpoint"), "w") as f:
-        f.write(
-            'model_checkpoint_path: "variables"\n'
-            'all_model_checkpoint_paths: "variables"\n'
-        )
+        f.write('model_checkpoint_path: "variables"\n' 'all_model_checkpoint_paths: "variables"\n')
 
     available = [
         tf.train.load_variable(tmp_vars, name)
