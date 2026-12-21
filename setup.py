@@ -44,6 +44,7 @@ setuptools.setup(
     license="MIT",
     packages=[
         "workflow",
+        "workflow.covariate_forecasting",
         "workflow.dataframe_partial_join",
         "workflow.forecasting",
         "workflow.fraud_detection",
