@@ -18,8 +18,10 @@ from workflow.dataframe_partial_join.main import (
 
 
 def test_get_key():
-    """Join keys are the concatenation of the string representation of values."""
-    assert get_key((1, "a", 2.5)) == "1a2.5"
+    """Join keys join the string representation of values with a separator."""
+    assert get_key((1, "a", 2.5)) == "1\x1fa\x1f2.5"
+    # Ambiguous under plain concatenation: ("1", "a") vs ("12", "").
+    assert get_key(("1", "a")) != get_key(("12", ""))
 
 
 def test_cat_key():
@@ -38,8 +40,8 @@ def test_get_cat_key():
 def test_get_all_keys_and_get_keys():
     """Keys are built from the selected subset of columns."""
     df = pd.DataFrame({"k1": [1, 2], "k2": ["a", "b"], "v": [0, 1]})
-    assert get_all_keys(df, ["k1", "k2"]) == ["1a", "2b"]
-    assert get_keys(df, ["k1", "k2"]) == ["1a", "2b"]
+    assert get_all_keys(df, ["k1", "k2"]) == ["1\x1fa", "2\x1fb"]
+    assert get_keys(df, ["k1", "k2"]) == ["1\x1fa", "2\x1fb"]
 
 
 def test_rename_cols():
@@ -48,6 +50,8 @@ def test_rename_cols():
     out = rename_cols(df)
     assert list(out.columns) == ["val"]
     assert out["val"].tolist() == [1, 2]
+    # The input frame is left untouched.
+    assert list(df.columns) == ["val_x", "val_y"]
 
 
 def test_like_filter():
@@ -90,3 +94,5 @@ def test_partial_merge_multiple_keys():
     df2 = pd.DataFrame({"k1": [1, 1, 2], "k2": ["a", "b", "a"], "val": [10, 20, 30]})
     out = partial_merge(df1, df2, keys_to=[["k1", "k2"]], dropna_filters=["val"])
     assert out["val"].tolist() == [10, 20, 30]
+    # The temporary "key" column does not leak into the caller's frames.
+    assert "key" not in df1.columns and "key" not in df2.columns

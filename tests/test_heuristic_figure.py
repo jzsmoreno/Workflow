@@ -4,8 +4,6 @@ import pandas as pd
 import plotly.graph_objects as go
 import pytest
 
-pytest.importorskip("numba", reason="workflow.heuristic requires numba")
-
 from workflow.heuristic.figure import plotly_figure_1
 
 
@@ -32,5 +30,6 @@ def test_plotly_figure_1():
     ]
     fig = plotly_figure_1(data, asig)
     assert isinstance(fig, go.Figure)
-    assert "Reparto" in data.columns
-    assert data["Reparto"].tolist() == [0, 1, 2, 0, 1, 2]
+    assert "Reparto" not in data.columns  # the input frame is not mutated
+    # Re-plotting the same frame works (no "column already exists").
+    assert isinstance(plotly_figure_1(data, asig), go.Figure)

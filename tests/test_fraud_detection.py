@@ -4,9 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-pytest.importorskip("minisom", reason="workflow.fraud_detection requires minisom")
-pytest.importorskip("likelihood", reason="workflow.fraud_detection requires likelihood")
-
+# `minisom`/`likelihood` are imported lazily inside the functions that need
+# them, so these tests run without them installed.
 from workflow.fraud_detection.Soms_FraudDetection import getData, getMetrics
 
 

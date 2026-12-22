@@ -28,6 +28,10 @@ def plotly_figure_1(data: pd.DataFrame, asig: List[List[int]]) -> "plotly.graph_
         Configured Plotly scatter map figure.
     """
 
+    # Work on a copy and drop stale columns so re-plotting the same frame
+    # does not fail with "column already exists".
+    data = data.copy()
+    data = data.drop(columns=["Reparto", "Día"], errors="ignore")
     data.insert(loc=len(data.columns), column="Reparto", value=0)
     data.insert(loc=len(data.columns), column="Día", value="")
     dia = ["Lunes", "Martes", "Miercoles", "Jueves", "Viernes", "Sabado"]

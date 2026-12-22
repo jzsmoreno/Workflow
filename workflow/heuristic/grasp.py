@@ -5,7 +5,10 @@ from typing import List, Union
 
 import numpy as np
 import pandas as pd
-from numba import jit, njit, prange
+
+# NOTE: numba is intentionally not used here: `centros` needs Python's
+# `random`/`list.index` and `clientes` mutates shared state (`asig`/`frec`)
+# across days, so neither can be JIT-compiled with `prange`.
 
 # Definir constante como parámetros al inicio
 THRESHOLD_1 = 0.7  # Umbral para distancia (70%)
@@ -15,7 +18,6 @@ CLIENT_LIMIT_FACTOR = 1.1  # Factor de límite de clientes (110%)
 
 
 # Función para elegir centros de distribución
-@jit()
 def centros(
     X: Union[List, np.ndarray],
     evalu: List[List[float]],
@@ -42,32 +44,36 @@ def centros(
     -------
     - list of int: selected center IDs (1-based IDs as stored in X[...][0])
     """
-    C = []
-    aux = random.choice(X)
+    if n_days < 2:
+        raise ValueError("centros requires at least 2 delivery days")
+    if n_days > len(X):
+        raise ValueError("n_days cannot exceed the number of customers")
+    # First center: a customer visited once a week (frecuencia == 1).
+    first = [row for row in X if row[1] == 1]
+    if not first:
+        raise ValueError("no customer with Frecuencia == 1 to use as first center")
+    C = [int(random.choice(first)[0])]
 
-    # Buscar un cliente con frecuencia igual a 1
-    while aux[1] != 1:
-        aux = random.choice(X)
-    C.append(int(aux[0]))
+    def _pick(dist, threshold):
+        # Uniform choice among customers farther than `threshold * mean(dist)`;
+        # fall back to the farthest customers if none clears the bar (the old
+        # resample-until loop could spin forever when threshold >= 1).
+        above = [i for i, d in enumerate(dist) if d > np.mean(dist) * threshold]
+        if not above:
+            above = list(np.argsort(dist)[::-1][: max(1, len(dist) // 2)])
+        return random.choice(above)
 
-    dist = evalu[int(C[0] - 1)]
-    aux = np.random.choice(np.array(dist))
-
-    # Elegir un centro según el umbral threshold_1
-    while aux <= np.mean(np.array(dist)) * threshold_1:
-        aux = np.random.choice(np.array(dist))
-    indx = dist.index(aux)
+    dist = list(evalu[C[0] - 1])
+    # The first center itself is distance 0; exclude it from candidates.
+    dist[C[0] - 1] = -np.inf
+    indx = _pick(dist, threshold_1)
     C.append(int(X[indx][0]))
 
     for i in range(n_days - 2):
-        dist = np.array(dist)
-        dist += np.array(evalu[int(C[i + 1] - 1)])
-        dist = list(dist)
-
-        aux = np.random.choice(np.array(dist))
-        while aux <= np.mean(np.array(dist)) * threshold_2:
-            aux = np.random.choice(np.array(dist))
-        indx = dist.index(aux)
+        dist = [d + evalu[C[i + 1] - 1][j] for j, d in enumerate(dist)]
+        for c in C:  # never re-select an existing center
+            dist[c - 1] = -np.inf
+        indx = _pick(dist, threshold_2)
         C.append(int(X[indx][0]))
 
     return C
@@ -106,64 +112,50 @@ def clientes(
     -------
     - None: the function updates asig and frec in-place
     """
-    c2 = c1 * 10
     ntotal = len(X)
     climit = data.Frecuencia.sum() / n_days
     vmax = data.Frecuencia * data.Vol_Entrega
     vlim = vmax.sum() / n_days
 
-    for i in prange(n_days):
-        dist = evalu[C[i] - 1].copy()
-        dist[C[i] - 1] = c1
+    def _nearest(dist, min_frec):
+        """Nearest still-unassigned customer with ``frec >= min_frec``."""
+        best, best_d = None, None
+        for k in range(ntotal):
+            if frec[k] >= min_frec and (best_d is None or dist[k] < best_d):
+                best, best_d = k, dist[k]
+        return best
+
+    # Sequential on purpose: days share `asig`/`frec`, so `prange` (which
+    # would race) must not be used here.
+    for i in range(n_days):
+        dist = list(evalu[C[i] - 1])
         asig[i][C[i] - 1] = 1
         frec[C[i] - 1] -= 1
-
+        dist[C[i] - 1] = c1
         maxv = X[C[i] - 1][2]
         j = 1
-        f = []
 
-        # Mejorar la búsqueda de clientes a asignar
-        for k in prange(len(frec)):
-            if frec[k] > 1:
-                f.append(dist[k])
-
-        # Asignar clientes de forma eficiente
-        for k in range(len(f)):
-            aux = min(f)
-            ind = f.index(aux)
-            indx = dist.index(aux)
-
-            # Aseguramos que el cliente no sea asignado previamente
-            while frec[indx] < 1:
-                dist[indx] = c2
-                f[ind] = c2
-                aux = min(f)
-                indx = dist.index(aux)
-                ind = f.index(aux)
-
+        # First pass: customers still needing several visits (frec > 1).
+        while True:
+            indx = _nearest(dist, min_frec=2)
+            if indx is None:
+                break
             dist[indx] = c1
-            f[ind] = c2
             asig[i][indx] = 1
             frec[indx] -= 1
             maxv += X[indx][2]
             j += 1
 
-        # Verificación de los límites de volumen y número de clientes
+        # Second pass: any remaining customer, up to the capacity limits.
         while sum(frec) >= 1:
-            aux = min(dist)
-            indx = dist.index(aux)
-            while frec[indx] < 1:
-                dist[indx] = c2
-                aux = min(dist)
-                indx = dist.index(aux)
-
+            indx = _nearest(dist, min_frec=1)
+            if indx is None:
+                break
             dist[indx] = c1
             asig[i][indx] = 1
             frec[indx] -= 1
             maxv += X[indx][2]
             j += 1
-
-            # Control de volumen y clientes
             if maxv >= vlim * volume_limit_factor:
                 break
             if j >= climit * client_limit_factor:
@@ -196,14 +188,19 @@ def grasp(
     -------
     - list of lists: assignment matrix [n_days][n_customers] with 1 for assigned customers
     """
+    if n_days < 2:
+        raise ValueError("grasp requires at least 2 delivery days")
+    if len(evalu) != len(data):
+        raise ValueError("evalu must be a square matrix with one row per customer")
     X = data[["Id_Cliente", "Frecuencia", "Vol_Entrega", "lat", "lon"]].to_numpy()
     ntotal = len(X)
     print("ntotal : ", ntotal)
     X = list(X)
-    k = False
 
-    while not k:
-        asig = [[0] * ntotal for _ in prange(n_days)]
+    # Bounded retry: the old `while not k` loop spun forever when the
+    # capacity limits made a complete assignment impossible.
+    for _attempt in range(1000):
+        asig = [[0] * ntotal for _ in range(n_days)]
         frec = list(np.array(data.Frecuencia))
 
         a = centros(X, evalu, n_days, threshold_1, threshold_2)
@@ -220,8 +217,10 @@ def grasp(
         )
 
         # Verificar si todos los clientes han sido asignados
-        j = sum(1 for i in frec if i == 0)
-        if j == ntotal:  # Si todos los clientes están asignados
-            k = True
+        if all(v == 0 for v in frec):
+            return asig
 
-    return asig
+    raise RuntimeError(
+        "grasp: no complete assignment found after 1000 attempts; "
+        "loosen volume_limit_factor/client_limit_factor"
+    )

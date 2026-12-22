@@ -5,17 +5,14 @@ Created on Tue Jan 12 18:44:38 2021
 @author: J. Ivan Avalos
 """
 
-import os
 import pickle
-import sys
-from functools import partial
-from typing import Callable
 
 import numpy as np
 import pandas as pd
-from likelihood import walkers
-from minisom import MiniSom
-from sklearn.preprocessing import MinMaxScaler
+
+# `likelihood`, `minisom` and `sklearn` are heavy/optional dependencies;
+# they are imported lazily inside the functions that use them, so importing
+# this module (and `workflow.fraud_detection`) stays cheap.
 
 
 #################### Importamos el data set ####################
@@ -51,6 +48,8 @@ def transformData(features):
     - features: ndarray, scaled features in [0, 1]
     - sc: MinMaxScaler, fitted scaler for inverse transformation
     """
+    from sklearn.preprocessing import MinMaxScaler
+
     sc = MinMaxScaler(feature_range=(0, 1))
     # Transformamos los datos en el rango [0,1]
     features = sc.fit_transform(features)
@@ -75,6 +74,8 @@ def somTrained(features, x=10, y=10, sigma=0.5, learning_rate=0.01, num_iteratio
     -------
     - som: MiniSom, trained self-organizing map
     """
+    from minisom import MiniSom
+
     num_features = features.shape[1]
     som = MiniSom(x=x, y=y, input_len=num_features, sigma=sigma, learning_rate=learning_rate)
     som.random_weights_init(features)
@@ -107,7 +108,6 @@ def getFrauds(som, features, dist_int, sc):
 
     # Collect potential frauds
     fraud_list = []  # List of numpy arrays with the potential frauds
-    num_frauds = 0
     for x in bestIdx:
         fraud_list.append(mappings[(x[0], x[1])])
 
@@ -279,6 +279,10 @@ def getBestModel(
         0.1,
         0.95,
     ]
+    from functools import partial
+
+    from likelihood import walkers
+
     partial_model = partial(model, sc=sc, dataset=dataset)
 
     # Variable to track the number of consecutive iterations without improvement
@@ -345,8 +349,8 @@ def getBestModel(
                 )
                 break
 
-        except:
-            print("error in getFrauds")
+        except Exception as exc:
+            print(f"error in getFrauds: {exc}")
             continue
 
     return best_model, mean_performance, best_parameters

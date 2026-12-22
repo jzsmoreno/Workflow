@@ -3,8 +3,9 @@
 The pipeline splits the problem in two stages:
 
 1. A **secondary model** projects the covariate features into the future
-   (IS_WEEKEND is derived from the calendar instead): FourierRegression
-   (default) or a per-covariate SimpleNetGRU (`secondary_method="gru"`).
+   (IS_WEEKEND is derived from the calendar instead): a per-covariate
+   SimpleNetGRU (`secondary_method="gru"`, default) or FourierRegression
+   (`secondary_method="fourier"`).
 2. A **primary model** (Timestral) forecasts the target using the projected
    covariates as known_covariates.
 """

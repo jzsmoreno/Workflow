@@ -1,9 +1,6 @@
 """Tests for the file splitting and recombination utilities."""
 
 import numpy as np
-import pytest
-
-pytest.importorskip("numba", reason="workflow.heuristic requires numba")
 
 from workflow.heuristic.tools import recombine_and_split, recombine_files, split_file
 

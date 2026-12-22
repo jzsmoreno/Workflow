@@ -21,10 +21,6 @@ def _covariate_color(name: str) -> str:
     )
 
 
-def _norm(arr):
-    return (arr - arr.min()) / (arr.max() - arr.min() + 1e-9)
-
-
 def _shade_forecast(ax, split_x, end_x):
     ax.axvspan(split_x, end_x, color="gray", alpha=0.08, zorder=0)
 

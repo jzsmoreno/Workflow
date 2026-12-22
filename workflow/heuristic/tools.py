@@ -124,5 +124,3 @@ if __name__ == "__main__":
 
     # Debugging: check how many lines were combined
     print(f"Total lines combined: {len(combined_lines_list)}")
-
-    breakpoint()

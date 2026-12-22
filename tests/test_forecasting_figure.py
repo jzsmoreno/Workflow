@@ -41,6 +41,6 @@ def test_plot_displot():
     data_pred[0, :] = np.linspace(0, 1, 6)
     fig = plot_displot(df, data_pred, i=0)
     assert isinstance(fig, go.Figure)
-    assert "prediction" in df.columns
+    assert "prediction" not in df.columns  # the input frame is not mutated
     # the first trace holds the real values of column 0
     assert fig.data[0].y.tolist() == df[0].tolist()

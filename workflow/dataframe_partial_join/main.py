@@ -1,9 +1,11 @@
 """Optimized partial merge utilities for large dataframes."""
 
-import numpy as np
 import pandas as pd
-from IPython.display import clear_output
 from tqdm import tqdm
+
+#: Separator between key parts: a control character that does not occur in
+#: ordinary data, so ("1", "a") and ("12", "") cannot collide as "12a" would.
+_KEY_SEP = "\x1f"
 
 
 def get_key(key):
@@ -18,7 +20,7 @@ def get_key(key):
     -------
     - str: concatenated string key
     """
-    return "".join(map(str, key))
+    return _KEY_SEP.join(map(str, key))
 
 
 def cat_key(x):
@@ -65,7 +67,7 @@ def get_all_keys(df, _list):
     - list of str: one join key per row
     """
     keys_ = get_cat_key(df[_list])
-    return ["".join(map(str, row)) for row in keys_]
+    return [_KEY_SEP.join(map(str, row)) for row in keys_]
 
 
 def get_keys(df, _list):
@@ -86,6 +88,9 @@ def get_keys(df, _list):
 
 def clear_console():
     """Clear the notebook output and the terminal console."""
+    # Imported lazily so importing this module does not require IPython.
+    from IPython.display import clear_output
+
     clear_output(wait=True)
     print("\033[H\033[J", end="")
 
@@ -102,12 +107,13 @@ def rename_cols(df):
     -------
     - pandas.DataFrame: dataframe with the merged columns
     """
+    df = df.copy()
     for col in df.columns:
         if col.endswith("_x"):
             base_col = col[:-2]
             if base_col + "_y" in df.columns:
                 df[base_col] = df[col].fillna(df[base_col + "_y"])
-                df.drop([col, base_col + "_y"], axis=1, inplace=True)
+                df = df.drop(columns=[col, base_col + "_y"])
     return df
 
 
@@ -203,6 +209,10 @@ def partial_merge(df1, df2, keys_to, n=None, dropna_filters=None, subset=None):
     """
     if dropna_filters is None:
         dropna_filters = []
+    # Work on copies: the temporary "key" column must not leak into the
+    # caller's dataframes.
+    df1 = df1.copy()
+    df2 = df2.copy()
     if n:
         list_df_ = [df1.iloc[i : i + n].copy() for i in range(0, df1.shape[0], n)]
         for j in tqdm(keys_to, desc="Join keys", unit="key"):
