@@ -40,7 +40,7 @@ def plot_evaluation(
     cov_proj : dict[str, np.ndarray]
         Covariate columns extended with the projection (hist + future).
     bt : dict or None
-        Backtest results (pred, actual, mae, rmse).
+        Backtest results (pred, actual, rmse, wape).
     bt_dates : DatetimeIndex or None
         Dates of the backtest points.
     n_val : float
@@ -81,7 +81,8 @@ def plot_evaluation(
     ax.set_title(
         "Target projection (primary model: Timestral)", fontsize=11, fontweight="bold", loc="left"
     )
-    ax.legend(loc="upper left", fontsize=8, framealpha=0.9)
+    if ax.get_legend_handles_labels()[0]:
+        ax.legend(loc="upper left", fontsize=8, framealpha=0.9)
     ax.grid(alpha=0.3)
     ax.margins(y=0.05)
 
@@ -124,8 +125,8 @@ def plot_evaluation(
         ax.text(
             0.98,
             0.95,
-            f"MAE = {bt['mae']:.3f}\nRMSE = {bt['rmse']:.3f}\n"
-            f"MAPE = {bt.get('mape', float('nan')):.1f}%\n"
+            f"RMSE = {bt['rmse']:.3f}\n"
+            f"WAPE = {bt.get('wape', float('nan')):.1f}%\n"
             f"overestimation = {over:.0f}%\nunderestimation = {under:.0f}%",
             transform=ax.transAxes,
             ha="right",
@@ -142,7 +143,8 @@ def plot_evaluation(
             0.5, 0.5, "no backtest", transform=ax.transAxes, ha="center", va="center", color="gray"
         )
         ax.set_title("Backtest", fontsize=11, fontweight="bold", loc="left")
-    ax.legend(loc="upper left", fontsize=8, framealpha=0.9)
+    if ax.get_legend_handles_labels()[0]:
+        ax.legend(loc="upper left", fontsize=8, framealpha=0.9)
     ax.grid(alpha=0.3)
     ax.margins(y=0.05)
 

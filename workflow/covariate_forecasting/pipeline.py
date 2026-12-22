@@ -36,7 +36,7 @@ class CovariateForecastPipeline:
         covariates=DEFAULT_COVARIATES,
         group_by: str | None = None,
         horizon: int = 21,
-        n_val: float = 1.0,
+        n_val: float = 0.2,
         freq: str | None = None,
         model_id: str = "mistralai/Timestral-209M",
         local_files_only: bool = True,
@@ -63,7 +63,7 @@ class CovariateForecastPipeline:
             Group column; one model fit per group.
         horizon : `int`, default `21`
             Number of future steps to forecast.
-        n_val : `float`, default `1.0`
+        n_val : `float`, default `0.2`
             Proportion of each group used as the walk-forward backtest
             evaluation window (at least one row). `1.0` evaluates the whole
             series, starting from the second row.
@@ -96,7 +96,7 @@ class CovariateForecastPipeline:
             Epochs used to re-fit the cached GRU at each backtest step.
             `None` derives a light value from `gru_epochs` (`// 20`, min 2);
             `0` reuses the cached model without re-fitting it (fastest).
-        clear_cache : `bool`, default `False`
+        clear_cache : `bool`, default `True`
             When `True`, delete every cached secondary model (the GRU
             on-disk cache directory and both in-memory caches) at the start
             of :meth:`forecast` / :meth:`backtest`, so nothing from a
@@ -111,8 +111,7 @@ class CovariateForecastPipeline:
             raise ValueError(f"date_col must be a non-empty str, got {date_col!r}")
         if horizon is None or int(horizon) < 1:
             raise ValueError(f"horizon must be >= 1, got {horizon!r}")
-        if not 0 < float(n_val) <= 1.0:
-            raise ValueError(f"n_val must be in (0, 1], got {n_val!r}")
+        n_val = self._validate_n_val(n_val)
         if secondary_method not in SECONDARY_METHODS:
             raise ValueError(
                 f"unknown secondary_method: {secondary_method!r}; "
@@ -289,6 +288,17 @@ class CovariateForecastPipeline:
         return pl.concat(results, how="vertical_relaxed")
 
     @staticmethod
+    def _validate_n_val(n_val) -> float:
+        """Validate an `n_val` proportion and return it as a float."""
+        try:
+            value = float(n_val)
+        except (TypeError, ValueError):
+            raise ValueError(f"n_val must be a number in (0, 1], got {n_val!r}")
+        if not 0.0 < value <= 1.0:
+            raise ValueError(f"n_val must be in (0, 1], got {n_val!r}")
+        return value
+
+    @staticmethod
     def _n_steps(hist: pl.DataFrame, n_val: float) -> int:
         """Number of walk-forward steps a backtest of `hist` would run."""
         n_eval = max(1, int(round(len(hist) * n_val)))
@@ -338,12 +348,12 @@ class CovariateForecastPipeline:
         )
         return {"frame": frame, "metrics": metrics}
 
-    def backtest(self, df: pl.DataFrame, plot: bool = False) -> dict:
+    def backtest(self, df: pl.DataFrame, plot: bool = False, n_val: float | None = None) -> dict:
         """Walk-forward backtest of the pipeline on every group.
 
-        Each group is evaluated one step at a time over the last
-        `self.n_val` proportion of its history, always forecasting from
-        the real history up to (but excluding) the evaluated point.
+        Each group is evaluated one step at a time over the last `n_val`
+        proportion of its history, always forecasting from the real history
+        up to (but excluding) the evaluated point.
 
         Parameters
         ----------
@@ -351,6 +361,10 @@ class CovariateForecastPipeline:
             Historical data (same schema as :meth:`forecast`).
         plot : `bool`, default `False`
             When `True`, show the evaluation figure for each group.
+        n_val : `float` or `None`, default `None`
+            Proportion of each group's history to evaluate, in (0, 1].
+            `None` falls back to the pipeline's `n_val`; a smaller value
+            evaluates only the most recent part of the (possibly full) table.
 
         Returns
         -------
@@ -359,15 +373,14 @@ class CovariateForecastPipeline:
             ``{"frame": <merged validation frame>, "metrics": {...}}``.
         """
         self._validate_frame(df)
-        if self.clear_cache:
-            self.reset_cache()
+        n_val = self.n_val if n_val is None else self._validate_n_val(n_val)
         groups = self._split_groups(df)
         if not groups:
             raise ValueError(f"no usable groups: every {self.group_by!r} group has < 2 rows")
         start = time.time()
         self._log(f"Backtesting {len(groups)} group(s)...", force=True)
         self._quiet = True
-        total_steps = sum(self._n_steps(hist, self.n_val) for _, hist in groups)
+        total_steps = sum(self._n_steps(hist, n_val) for _, hist in groups)
         bar = None
         if self.verbose:
             # Fall back to an ASCII bar when the console encoding cannot
@@ -392,7 +405,7 @@ class CovariateForecastPipeline:
                         self._backtest_one,
                         hist,
                         key,
-                        self.n_val,
+                        n_val,
                         bar.update if bar is not None else None,
                     ): key
                     for key, hist in groups
@@ -407,17 +420,16 @@ class CovariateForecastPipeline:
         for key, payload in results.items():
             metrics = payload["metrics"]
             self._log(
-                f"Group {key!r}: MAE={metrics['mae']:.3f} "
-                f"RMSE={metrics['rmse']:.3f} MAPE={metrics['mape']:.2f}%",
+                f"Group {key!r}: RMSE={metrics['rmse']:.3f} WAPE={metrics['wape']:.2f}%",
                 force=True,
             )
         if plot:
             for key in results:
-                self.plot_evaluation(df, None, bt=results, group=key)
+                self.plot_evaluation(df, None, bt=results, group=key, n_val=n_val)
         self._log(f"Backtest finished in {time.time() - start:.1f}s", force=True)
         return results
 
-    def plot_evaluation(self, table, result=None, bt=None, group=None):
+    def plot_evaluation(self, table, result=None, bt=None, group=None, n_val: float | None = None):
         """Build the 2-panel evaluation figure for one group.
 
         Parameters
@@ -433,6 +445,10 @@ class CovariateForecastPipeline:
         group : object or `None`, default `None`
             Group key to plot; required when the pipeline is grouped and
             several groups exist, otherwise the first group is used.
+        n_val : `float` or `None`, default `None`
+            Proportion of history the backtest panel spans, in (0, 1];
+            `None` falls back to the pipeline's `n_val`. Only affects the
+            shaded history window shown behind the forecast.
 
         Returns
         -------
@@ -483,9 +499,8 @@ class CovariateForecastPipeline:
             bt_dict = {
                 "pred": frame[f"{self.target}_pred"].to_numpy(),
                 "actual": frame[self.target].to_numpy(),
-                "mae": metrics["mae"],
                 "rmse": metrics["rmse"],
-                "mape": metrics["mape"],
+                "wape": metrics["wape"],
             }
             bt_dates = frame[self.date_col].to_numpy()
 
@@ -498,5 +513,5 @@ class CovariateForecastPipeline:
             cov_proj,
             bt=bt_dict,
             bt_dates=bt_dates,
-            n_val=self.n_val,
+            n_val=self.n_val if n_val is None else self._validate_n_val(n_val),
         )
