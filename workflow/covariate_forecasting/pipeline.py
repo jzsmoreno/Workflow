@@ -18,7 +18,7 @@ import torch
 
 #: Repository root, used to import `forecasting.model_tensor` and
 #: `workflow.forecasting.series` when the package is used from a checkout.
-_REPO_ROOT = Path(__file__).resolve().parents[1]
+_REPO_ROOT = Path(__file__).resolve().parents[2]
 
 #: Allowed secondary forecasting methods.
 _SECONDARY_METHODS = ("fourier", "gru")
@@ -93,8 +93,9 @@ class CovariateForecastPipeline:
         secondary_method : `str`, default `"gru"`
             Secondary model used to project the covariates: `"fourier"`
             (FourierRegression) or `"gru"` (a SimpleNetGRU trained per
-            covariate, without saving it).
-        npoints : `int`, default `7`
+            covariate, cached in memory and, when `cache_dir` is set, on
+            disk).
+        npoints : `int`, default `14`
             Chunk length of the GRU training windows: the covariate series is
             split in chunks of `npoints` points, the first chunk is the input
             and the following `npoints` points the target, and so on, so the

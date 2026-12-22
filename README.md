@@ -4,9 +4,9 @@ From lab notebooks to production-ready machine learning projects.
 
 A pip-installable Python package with practical utilities built while working
 on real projects: dataframe partial joins, time series forecasting with neural
-networks, fraud detection with self-organizing maps, GRASP heuristics for
-territory optimization, machine translation (Spanish → English), and
-Streamlit demo apps.
+networks, covariate-augmented forecasting with Timestral, fraud detection with
+self-organizing maps, GRASP heuristics for territory optimization, machine
+translation (Spanish → English), and Streamlit demo apps.
 
 ## Requirements
 
@@ -44,6 +44,7 @@ pip install -e ".[dev]"
 |---|---|
 | `workflow.dataframe_partial_join` | Memory-efficient progressive merges for large dataframes (`partial_merge`, `make_match`) |
 | `workflow.forecasting` | Time series preprocessing, train/test splitting and multi-step neural forecasting |
+| `workflow.covariate_forecasting` | Covariate-augmented forecasting: a secondary model (FourierRegression or per-covariate SimpleNetGRU) projects the covariates into the future and Timestral forecasts the target, with per-group walk-forward backtesting |
 | `workflow.fraud_detection` | Anomaly/fraud detection with self-organizing maps (MinSom) |
 | `workflow.heuristic` | GRASP metaheuristic for territory optimization and file utilities |
 | `workflow.translator` | Spanish → English translation helpers (Google, MyMemory, and a local opus-mt transformer) |
@@ -68,6 +69,31 @@ from workflow.forecasting.series import create_train_test_set
 from workflow.forecasting.figure import plot_series
 
 (x_train, y_train), (x_test, y_test) = create_train_test_set(data, p_train=0.7, steps=4)
+```
+
+### Covariate forecasting
+
+Project covariates with a secondary model and forecast the target with
+Timestral, one fit per group (e.g. store):
+
+```python
+from workflow.covariate_forecasting import CovariateForecastPipeline, build_covariates
+
+table = build_covariates(
+    table, "MONTO_TOTAL", names=["IS_WEEKEND", "MEAN_7D", "DERIVATIVE"], group_by="TIENDA_KEY"
+)
+
+pipeline = CovariateForecastPipeline(
+    target="MONTO_TOTAL",
+    date_col="FECHA",
+    group_by="TIENDA_KEY",
+    horizon=42,
+    cache_dir="hub_cache",
+)
+
+result = pipeline.forecast(table)
+bt = pipeline.backtest(table)
+fig = pipeline.plot_evaluation(table, result, bt=bt, group="tienda_0")
 ```
 
 ### Fraud detection
