@@ -59,5 +59,5 @@ setuptools.setup(
         "Operating System :: OS Independent",
     ],
     # tensorflow==2.15.0 supports Python 3.9-3.11
-    python_requires=">=3.10,<3.12",
+    python_requires=">=3.10",
 )
