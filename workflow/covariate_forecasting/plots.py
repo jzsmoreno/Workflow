@@ -7,18 +7,9 @@ import numpy as np
 
 #: Okabe-Ito palette (colorblind-safe, easy to distinguish).
 COLOR_TARGET = "#0072B2"
-COLOR_MEAN = "#E69F00"
-COLOR_DERIV = "#CC79A7"
-COLOR_CALENDAR = "#009E73"
 COLOR_BT = "#D55E00"
 COLOR_UP = "#2E7D32"
 COLOR_DOWN = "#C62828"
-
-
-def _covariate_color(name: str) -> str:
-    return {"IS_WEEKEND": COLOR_CALENDAR, "MEAN_7D": COLOR_MEAN, "DERIVATIVE": COLOR_DERIV}.get(
-        name, COLOR_DERIV
-    )
 
 
 def _shade_forecast(ax, split_x, end_x):
@@ -62,24 +53,31 @@ def plot_evaluation(
     """
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.5), dpi=150, constrained_layout=True)
     split_x = hist_dates[-1]
+    has_forecast = fc_dates is not None and target_pred is not None
 
     ax = axes.flat[0]
     ax.plot(hist_dates, hist_target, lw=1.4, color=COLOR_TARGET, label="target (history)")
-    ax.plot(
-        fc_dates, target_pred, lw=1.8, color=COLOR_DOWN, label="forecast (Timestral, primary model)"
-    )
+    if has_forecast:
+        ax.plot(
+            fc_dates,
+            target_pred,
+            lw=1.8,
+            color=COLOR_DOWN,
+            label="forecast (Timestral, primary model)",
+        )
     ax.axvline(split_x, color="gray", ls=":", lw=1)
-    _shade_forecast(ax, split_x, fc_dates[-1])
-    ax.annotate(
-        "forecast →",
-        xy=(split_x, 0.03),
-        xycoords=("data", "axes fraction"),
-        xytext=(4, 0),
-        textcoords="offset points",
-        color="gray",
-        fontsize=8,
-        va="bottom",
-    )
+    if has_forecast:
+        _shade_forecast(ax, split_x, fc_dates[-1])
+        ax.annotate(
+            "forecast →",
+            xy=(split_x, 0.03),
+            xycoords=("data", "axes fraction"),
+            xytext=(4, 0),
+            textcoords="offset points",
+            color="gray",
+            fontsize=8,
+            va="bottom",
+        )
     ax.set_title(
         "Target projection (primary model: Timestral)", fontsize=11, fontweight="bold", loc="left"
     )
