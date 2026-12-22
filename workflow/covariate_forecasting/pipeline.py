@@ -238,9 +238,7 @@ class CovariateForecastPipeline:
             mean7 = full["MEAN_7D"].to_numpy()
             mean7[-h:] = exact  # keep history, replace projected future rows
             full = full.with_columns(pl.Series("MEAN_7D", mean7))
-            preds = self._primary.forecast(
-                full, self.target, self.date_col, self.covariates, h=h
-            )
+            preds = self._primary.forecast(full, self.target, self.date_col, self.covariates, h=h)
         return preds, full.tail(h)
 
     @staticmethod
