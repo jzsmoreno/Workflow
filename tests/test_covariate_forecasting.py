@@ -350,3 +350,38 @@ def test_plot_evaluation_n_val_only_affects_backtest_panel():
         plt_close(fig)
     finally:
         mod.PrimaryForecaster = original
+
+
+def test_exact_mean7_replaces_projected_future_rows():
+    """MEAN_7D future rows are replaced by the exact rolling mean.
+
+    Regression: polars can hand out read-only column views, so the
+    replacement must build a fresh array.
+    """
+    import workflow.covariate_forecasting.pipeline as mod
+
+    class _FakePrimary(mod.PrimaryForecaster):
+        def __init__(self, **kw):
+            pass
+
+        def forecast(self, frame, target, date_col, covariates, h=21):
+            return np.full(h, 1.0)
+
+    original = mod.PrimaryForecaster
+    mod.PrimaryForecaster = _FakePrimary
+    try:
+        pipe = _make_pipeline(covariates=["IS_WEEKEND", "MEAN_7D"], horizon=2)
+        hist = pl.DataFrame([
+            pl.Series("date", np.array(
+                ["2020-01-01", "2020-01-02", "2020-01-03"], dtype="datetime64[ns]")),
+            pl.Series("y", np.array([1.0, 2.0, 3.0])),
+            pl.Series("IS_WEEKEND", np.zeros(3)),
+            pl.Series("MEAN_7D", np.array([1.0, 1.5, 2.0])),
+        ])
+        preds, future = pipe._forecast_group(hist, 2, None)
+        # row 0: mean of last 7 known = mean([1,2,3]) = 2.0
+        # row 1: mean of [1,2,3, pred0=1] = 7/4 = 1.75
+        assert future["MEAN_7D"].to_list() == pytest.approx([2.0, 1.75])
+        assert preds.tolist() == [1.0, 1.0]
+    finally:
+        mod.PrimaryForecaster = original

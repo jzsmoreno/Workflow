@@ -234,8 +234,11 @@ class CovariateForecastPipeline:
         preds = self._primary.forecast(full, self.target, self.date_col, self.covariates, h=h)
         if "MEAN_7D" in self.covariates:
             exact = self._exact_mean7(hist[self.target].to_numpy(), preds, h)
-            mean7 = full["MEAN_7D"].to_numpy()
-            mean7[-h:] = exact  # keep history, replace projected future rows
+            # Build a fresh array: polars columns can be read-only views.
+            mean7 = np.empty(full.height, dtype=np.float64)
+            n_hist = full.height - h
+            mean7[:n_hist] = full["MEAN_7D"].to_numpy()[:n_hist]
+            mean7[n_hist:] = exact  # keep history, replace projected future rows
             full = full.with_columns(pl.Series("MEAN_7D", mean7))
             preds = self._primary.forecast(full, self.target, self.date_col, self.covariates, h=h)
         return preds, full.tail(h)
