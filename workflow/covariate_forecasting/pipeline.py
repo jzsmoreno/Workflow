@@ -478,7 +478,6 @@ class CovariateForecastPipeline:
         hist = next(h for key, h in groups if _unkey(key) == group)
 
         fc_dates = fc_target = None
-        cov_proj = {c: hist[c].to_numpy() for c in self.covariates}
         if result is not None and result.height > 0:
             res = result
             if self.group_by is not None and group is not None:
@@ -486,8 +485,6 @@ class CovariateForecastPipeline:
             if res.height > 0:
                 fc_dates = res[self.date_col].to_numpy()
                 fc_target = res[self.target].to_numpy()
-                for c in self.covariates:
-                    cov_proj[c] = np.concatenate([cov_proj[c], res[c].to_numpy()])
 
         bt_payload = None
         if bt is not None:
@@ -512,8 +509,6 @@ class CovariateForecastPipeline:
             hist[self.target].to_numpy(),
             fc_dates,
             fc_target,
-            {c: hist[c].to_numpy() for c in self.covariates},
-            cov_proj,
             bt=bt_dict,
             bt_dates=bt_dates,
             n_val=self.n_val if n_val is None else self._validate_n_val(n_val),

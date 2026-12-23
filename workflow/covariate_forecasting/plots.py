@@ -21,8 +21,6 @@ def plot_evaluation(
     hist_target,
     fc_dates,
     target_pred,
-    cov_hist,
-    cov_proj,
     bt=None,
     bt_dates=None,
     n_val=1.0,
@@ -33,18 +31,17 @@ def plot_evaluation(
     ----------
     hist_dates, hist_target : DatetimeIndex, np.ndarray
         Historical dates and target values.
-    fc_dates, target_pred : DatetimeIndex, np.ndarray
+    fc_dates, target_pred : DatetimeIndex, np.ndarray, or None
         Forecast dates and projected target (Timestral, primary model).
-    cov_hist : dict[str, np.ndarray]
-        Historical covariate columns.
-    cov_proj : dict[str, np.ndarray]
-        Covariate columns extended with the projection (hist + future).
-    bt : dict or None
-        Backtest results (pred, actual, rmse, wape).
-    bt_dates : DatetimeIndex or None
-        Dates of the backtest points.
-    n_val : float
-        Proportion of points used in the backtest.
+        When `None` the projection panel shows the history only.
+    bt : dict or None, default `None`
+        Backtest results with keys ``pred``, ``actual``, ``rmse`` and
+        ``wape``.
+    bt_dates : DatetimeIndex or None, default `None`
+        Dates of the backtest points; falls back to ``fc_dates``.
+    n_val : float, default `1.0`
+        Proportion of points used in the backtest, shown in the backtest
+        panel title.
 
     Returns
     -------
